@@ -33,4 +33,20 @@ public class UserRepository {
     public Optional<User> findByEmail(String email) {
         return jdbc.sql("SELECT * FROM users WHERE email = ?").param(email).query(User.class).optional();
     }
+
+    public Optional<User> lockById(Long id) {
+        return jdbc.sql("SELECT * FROM users WHERE id = ? FOR UPDATE").param(id).query(User.class).optional();
+    }
+
+    public void recordWrongPin(Long id, int failedPinAttempts) {
+        jdbc.sql("UPDATE users SET failed_pin_attempts = ? WHERE id = ?").params(failedPinAttempts, id).update();
+    }
+
+    public void lockPin(Long id) {
+        jdbc.sql("UPDATE users SET failed_pin_attempts = 0, pin_locked_until = now() + interval '15 minutes' WHERE id = ?").param(id).update();
+    }
+
+    public void resetPinAttempts(Long id) {
+        jdbc.sql("UPDATE users SET failed_pin_attempts = 0, pin_locked_until = NULL WHERE id = ?").param(id).update();
+    }
 }

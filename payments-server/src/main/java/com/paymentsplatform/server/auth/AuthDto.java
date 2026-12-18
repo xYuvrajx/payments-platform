@@ -15,7 +15,7 @@ public final class AuthDto {
             @NotBlank @Size(min = 8, max = 72, message = "must be 8 to 72 characters") String password,
             @NotBlank @Size(max = 100) String name,
             @NotBlank @Pattern(regexp = "[a-z0-9.]{3,30}", message = "must be 3 to 30 letters, digits or dots") String upiHandle,
-            @NotBlank @Pattern(regexp = "\\d{4}|\\d{6}", message = "must be 4 or 6 digits") String pin
+            @NotBlank @Pattern(regexp = "\\d{4}", message = "must be exactly 4 digits") String pin
     ) {
         public CustomerSignupRequest {
             if (name != null) name = name.strip();

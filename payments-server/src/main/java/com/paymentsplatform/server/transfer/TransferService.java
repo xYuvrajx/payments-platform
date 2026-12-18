@@ -1,0 +1,74 @@
+package com.paymentsplatform.server.transfer;
+
+import com.paymentsplatform.server.account.Account;
+import com.paymentsplatform.server.account.Account.SystemType;
+import com.paymentsplatform.server.account.AccountRepository;
+import com.paymentsplatform.server.idempotency.IdempotencyService;
+import com.paymentsplatform.server.ledger.LedgerService;
+import com.paymentsplatform.server.ledger.Posting;
+import com.paymentsplatform.server.ledger.TransactionType;
+import com.paymentsplatform.server.transfer.TransferDto.AddMoneyRequest;
+import com.paymentsplatform.server.transfer.TransferDto.AddMoneyResponse;
+import com.paymentsplatform.server.transfer.TransferDto.SendMoneyRequest;
+import com.paymentsplatform.server.transfer.TransferDto.TransferResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class TransferService {
+
+    private final AccountRepository accounts;
+    private final LedgerService ledger;
+    private final IdempotencyService idempotency;
+
+    public TransferService(AccountRepository accounts, LedgerService ledger, IdempotencyService idempotency) {
+        this.accounts = accounts;
+        this.ledger = ledger;
+        this.idempotency = idempotency;
+    }
+
+    @Transactional
+    public AddMoneyResponse addMoney(Long userId, String idempotencyKey, AddMoneyRequest request) {
+        String owner = "user:" + userId;
+        Optional<AddMoneyResponse> saved = idempotency.claim(owner, idempotencyKey, "add-money:" + request.amountPaise(), AddMoneyResponse.class);
+        if (saved.isPresent()) return saved.get();
+
+        Account wallet = findCustomerWallet(userId);
+        Long topUpAccountId = accounts.findSystemAccountId(SystemType.TOP_UP);
+
+        List<Posting> postings = List.of(new Posting(topUpAccountId, -request.amountPaise()), new Posting(wallet.id(), request.amountPaise()));
+        Long transactionId = ledger.post(TransactionType.TOP_UP, postings);
+
+        AddMoneyResponse response = new AddMoneyResponse(transactionId, request.amountPaise());
+        idempotency.saveResponse(owner, idempotencyKey, response);
+        return response;
+    }
+
+    // The PIN is checked before this runs, and is left out of the idempotency fingerprint
+    @Transactional
+    public TransferResponse send(Long userId, String idempotencyKey, SendMoneyRequest request) {
+        String owner = "user:" + userId;
+        Optional<TransferResponse> saved = idempotency.claim(owner, idempotencyKey, "send:" + request.toUpiId() + ":" + request.amountPaise(), TransferResponse.class);
+        if (saved.isPresent()) return saved.get();
+
+        Account from = findCustomerWallet(userId);
+        Account to = accounts.findWalletByUpiId(request.toUpiId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No wallet has the UPI ID " + request.toUpiId()));
+        if (to.id().equals(from.id())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can't send money to yourself");
+
+        List<Posting> postings = List.of(new Posting(from.id(), -request.amountPaise()), new Posting(to.id(), request.amountPaise()));
+        Long transactionId = ledger.post(TransactionType.TRANSFER, postings);
+
+        TransferResponse response = new TransferResponse(transactionId, to.upiId(), request.amountPaise());
+        idempotency.saveResponse(owner, idempotencyKey, response);
+        return response;
+    }
+
+    private Account findCustomerWallet(Long userId) {
+        return accounts.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only customers can do this"));
+    }
+}
