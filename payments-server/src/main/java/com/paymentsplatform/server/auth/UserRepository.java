@@ -1,0 +1,36 @@
+package com.paymentsplatform.server.auth;
+
+import com.paymentsplatform.server.auth.User.Role;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public class UserRepository {
+
+    private final JdbcClient jdbc;
+
+    public UserRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Long create(String email, String passwordHash, String name, Role role, String pinHash) {
+        return jdbc.sql("""
+                        INSERT INTO users (email, password_hash, name, role, pin_hash)
+                        VALUES (?, ?, ?, ?, ?)
+                        RETURNING id
+                        """)
+                .params(email, passwordHash, name, role.name(), pinHash)
+                .query(Long.class)
+                .single();
+    }
+
+    public Optional<User> findById(Long id) {
+        return jdbc.sql("SELECT * FROM users WHERE id = ?").param(id).query(User.class).optional();
+    }
+
+    public Optional<User> findByEmail(String email) {
+        return jdbc.sql("SELECT * FROM users WHERE email = ?").param(email).query(User.class).optional();
+    }
+}

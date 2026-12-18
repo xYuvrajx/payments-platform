@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: payments-platform-dev-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - payments-platform-dev-postgres-data:/var/lib/postgresql
+
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: payments-platform-dev-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # one broker, so consumer offsets can only have one copy
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "${KAFKA_PORT}:9092"
+    volumes:
+      - payments-platform-dev-kafka-data:/var/lib/kafka/data
+      - payments-platform-dev-kafka-secrets-config:/etc/kafka/secrets
+      - payments-platform-dev-kafka-config:/mnt/shared/config
+
+  redis:
+    image: redis:8
+    container_name: payments-platform-dev-redis
+    ports:
+      - "${REDIS_PORT}:6379"
+
+volumes:
+  payments-platform-dev-postgres-data:
+    name: payments-platform-dev-postgres-data
+    labels: { keep: "true" }
+  payments-platform-dev-kafka-data:
+    name: payments-platform-dev-kafka-data
+    labels: { keep: "true" }
+  payments-platform-dev-kafka-secrets-config:
+    name: payments-platform-dev-kafka-secrets-config
+    labels: { keep: "true" }
+  payments-platform-dev-kafka-config:
+    name: payments-platform-dev-kafka-config
+    labels: { keep: "true" }

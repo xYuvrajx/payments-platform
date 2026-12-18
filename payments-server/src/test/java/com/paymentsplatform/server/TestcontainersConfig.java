@@ -1,0 +1,23 @@
+package com.paymentsplatform.server;
+
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import java.util.Map;
+
+// Named, labelled temp, and on tmpfs, so a run leaves no unnamed containers or volumes behind
+@TestConfiguration(proxyBeanMethods = false)
+public class TestcontainersConfig {
+
+    @Bean
+    @ServiceConnection
+    PostgreSQLContainer postgres() {
+        PostgreSQLContainer container = new PostgreSQLContainer("postgres:18");
+        container.withCreateContainerCmdModifier(cmd -> cmd.withName("payments-platform-test-postgres"));
+        container.withLabel("temp", "true");
+        container.withTmpFs(Map.of("/var/lib/postgresql", "rw"));
+        return container;
+    }
+}

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payments platform</title>
+<meta name="claude:search" content="Architecture, build plan and progress for a UPI-style payments platform written in Java and Spring Boot, with wallets, transfers, merchant payment requests, a platform fee, refunds and signed webhooks. Shows the system diagram, parts, stack, folder structure, database tables (built and planned), how merchant API keys work, API endpoints, request flows, money rules, a three-day build timeline and the decisions still open. A black-and-white engineering design document with one yellow highlight, like a system design write-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecece8);--plane:light-dark(#d8d8d4,#2b2b29);--muted:light-dark(#55554f,#a8a8a2);--rule:light-dark(#111111,#4a4a46);--yel:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band.pl{background:var(--plane)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 12px}
+h2{font-weight:600;font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin:0 0 8px}
+h3{font-weight:600;font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;max-width:62ch}
+.mut{color:var(--muted)}
+.note{display:inline-block;margin:0 0 16px;padding:4px 10px;border:1px solid var(--rule);font-size:14px;font-weight:600}
+.note i{font-style:normal;background:var(--yel);color:#111;padding:0 6px;margin-right:6px}
+code,pre{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px}
+pre,.scroll{overflow-x:auto}
+code{overflow-wrap:anywhere}
+pre{margin:0;padding:16px;background:var(--bg);border:1px solid var(--rule);line-height:1.5}
+nav.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;padding:12px 0 0;border-top:1px solid var(--rule);margin-top:20px}
+nav.scroll a{color:var(--ink);font-weight:500;text-decoration:none;padding:6px 0}
+nav.scroll a:hover,nav.scroll a:focus-visible{text-decoration:underline}
+figure{margin:24px 0 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;max-width:80ch}
+svg{display:block;width:100%;height:auto}
+.wide{overflow-x:auto}
+.wide svg{min-width:640px}
+svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:currentColor}
+svg .b{font-weight:700}
+svg .m{fill:var(--muted)}
+svg .k{fill:#111}
+svg .bx{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg .pp{fill:var(--plane);stroke:currentColor;stroke-width:1.5}
+svg .yl{fill:var(--yel);stroke:#111;stroke-width:1.5}
+svg .ln{stroke:currentColor;stroke-width:1.5;fill:none}
+svg .dash{stroke-dasharray:6 5}
+svg .bt{fill:var(--bg);stroke:currentColor;stroke-width:2.5}
+svg .vt{fill:var(--ink)}
+svg .vtx{fill:var(--bg);font-size:11px;font-weight:700}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:20px;margin-top:28px}
+.figs div{border-top:2px solid var(--rule);padding-top:8px}
+.figs b{display:block;font-size:clamp(32px,4vw,44px);font-weight:500;line-height:1.05}
+.figs span{color:var(--muted);font-size:15px}
+table{border-collapse:collapse;width:100%;margin-top:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:20px}
+ol,ul{margin:0;padding-left:20px}
+li{margin-bottom:6px}
+.code{position:relative;margin-top:16px}
+.code button{position:absolute;top:8px;right:8px;font:inherit;font-size:14px;min-height:36px;padding:4px 12px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);cursor:pointer}
+.code button:focus-visible,nav a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border:1px solid var(--rule);margin-left:6px;white-space:nowrap}
+.tag.done{background:var(--ink);color:var(--bg)}
+.tag.prop{background:var(--plane)}
+.pl .tag.prop{background:var(--bg)}
+.tag.open{background:var(--yel);color:#111;border-color:#111}
+.plan{margin-top:20px;border-top:1px solid var(--rule)}
+.row{display:grid;grid-template-columns:84px minmax(0,1.3fr) minmax(0,1fr);gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--rule);align-items:center}
+.row .d{font-weight:600}
+.trk{position:relative;height:14px;background:var(--bg)}
+.trk i{position:absolute;top:0;bottom:0;background:var(--ink)}
+.scale{display:grid;grid-template-columns:84px minmax(0,1.3fr) minmax(0,1fr);gap:16px;font-size:13px;color:var(--muted);padding-top:8px}
+.scale div:last-child{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:700px){.row,.scale{grid-template-columns:70px minmax(0,1fr)}.row .trk{grid-column:2}.scale div:nth-child(2){display:none}}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 32px;margin-top:16px}
+.dec div{padding:12px 0;border-bottom:1px solid var(--rule)}
+.dec b{display:block}
+.dec .tag{margin:0 0 4px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<p class="note"><i>Steps 1–2</i>Setup, sign-up, login, wallets and merchant API keys are implemented. The ledger and payment flows are planned.</p>
+<h1>Payments platform</h1>
+<p class="lead">A UPI-style payments platform in Java and Spring Boot. Customers sign up, get an ID like <code>yuvraj@pay</code>, add money and pay each other. Merchants request payments, refund them in full or in part, and get a signed webhook for every event. The platform keeps a simulated fee on each payment. Built over three days, Friday to Sunday, and live on Monday morning.</p>
+
+<figure>
+<div class="wide">
+<svg viewBox="0 0 1000 560" role="img" aria-label="System diagram: customers and merchant staff use the Next.js dashboard, which calls payments-server's /api endpoints with a JWT. A merchant's shop server calls the /v1 endpoints with an API key; those are rate-limited in Redis. The money core writes the payment state, its ledger rows and an outbox row to PostgreSQL in one transaction. The outbox relay publishes events to Kafka, the webhook sender consumes them and sends a signed POST to the merchant's webhook URL.">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+
+<text x="115" y="52" text-anchor="middle" class="b" font-size="14">Customer · merchant staff</text>
+<line x1="115" y1="60" x2="115" y2="86" class="ln" marker-end="url(#a1)"/>
+<rect x="30" y="90" width="170" height="90" class="bx"/>
+<text x="115" y="122" text-anchor="middle" class="b" font-size="15">dashboard</text>
+<text x="115" y="142" text-anchor="middle" font-size="13">Next.js + TypeScript</text>
+<text x="115" y="160" text-anchor="middle" font-size="12" class="m">customer + merchant</text>
+
+<text x="115" y="262" text-anchor="middle" class="b" font-size="14">Shopper</text>
+<line x1="115" y1="270" x2="115" y2="296" class="ln" marker-end="url(#a1)"/>
+<rect x="30" y="300" width="170" height="90" class="bx dash"/>
+<text x="115" y="332" text-anchor="middle" class="b" font-size="15">demo shop</text>
+<text x="115" y="352" text-anchor="middle" font-size="13">a merchant's server</text>
+<text x="115" y="370" text-anchor="middle" font-size="12" class="m">open: keep or drop</text>
+
+<line x1="200" y1="132" x2="268" y2="128" class="ln" marker-end="url(#a1)"/>
+<text x="234" y="120" text-anchor="middle" font-size="12">JWT</text>
+<line x1="200" y1="345" x2="268" y2="190" class="ln" marker-end="url(#a1)"/>
+<text x="232" y="250" text-anchor="end" font-size="12">API key</text>
+
+<rect x="250" y="40" width="330" height="390" class="pp"/>
+<text x="415" y="66" text-anchor="middle" class="b" font-size="15">payments-server</text>
+<text x="415" y="86" text-anchor="middle" font-size="13">Spring Boot 4.2 · Java 25</text>
+<rect x="270" y="102" width="290" height="48" class="bx"/>
+<text x="415" y="122" text-anchor="middle" class="b" font-size="13">/api/** · JWT</text>
+<text x="415" y="140" text-anchor="middle" font-size="12">dashboard API for people</text>
+<rect x="270" y="162" width="290" height="48" class="bx"/>
+<text x="415" y="182" text-anchor="middle" class="b" font-size="13">/v1/** · API key</text>
+<text x="415" y="200" text-anchor="middle" font-size="12">for merchant servers, rate-limited</text>
+<rect x="270" y="222" width="290" height="80" class="yl"/>
+<text x="415" y="246" text-anchor="middle" class="b k" font-size="13">money core: one transaction</text>
+<text x="415" y="266" text-anchor="middle" class="k" font-size="12">payment state + ledger rows</text>
+<text x="415" y="284" text-anchor="middle" class="k" font-size="12">+ outbox row, or nothing</text>
+<rect x="270" y="345" width="135" height="64" class="bx"/>
+<text x="337" y="371" text-anchor="middle" class="b" font-size="13">outbox relay</text>
+<text x="337" y="391" text-anchor="middle" font-size="12">polls every 1 s</text>
+<rect x="425" y="345" width="135" height="64" class="bx"/>
+<text x="492" y="371" text-anchor="middle" class="b" font-size="13">webhook sender</text>
+<text x="492" y="391" text-anchor="middle" font-size="12">HMAC · retries</text>
+
+<rect x="660" y="60" width="150" height="60" class="bx"/>
+<text x="735" y="86" text-anchor="middle" class="b" font-size="13">Redis</text>
+<text x="735" y="104" text-anchor="middle" font-size="12">token buckets</text>
+<line x1="560" y1="186" x2="658" y2="104" class="ln" marker-end="url(#a1)"/>
+<text x="606" y="176" text-anchor="middle" font-size="12">rate limit</text>
+
+<rect x="660" y="205" width="150" height="90" class="bx"/>
+<text x="735" y="232" text-anchor="middle" class="b" font-size="13">PostgreSQL 18</text>
+<text x="735" y="252" text-anchor="middle" font-size="12">ledger · outbox</text>
+<text x="735" y="270" text-anchor="middle" font-size="12" class="m">Flyway migrations</text>
+<line x1="560" y1="258" x2="658" y2="250" class="ln" marker-end="url(#a1)"/>
+<text x="609" y="244" text-anchor="middle" font-size="12">SQL, row locks</text>
+
+<rect x="330" y="478" width="170" height="62" class="bx dash"/>
+<text x="415" y="502" text-anchor="middle" class="b" font-size="13">Kafka</text>
+<text x="415" y="520" text-anchor="middle" font-size="12">payment-events, key = merchant</text>
+<line x1="337" y1="409" x2="380" y2="476" class="ln" marker-end="url(#a1)"/>
+<text x="350" y="452" text-anchor="end" font-size="12">publishes</text>
+<line x1="470" y1="478" x2="490" y2="411" class="ln" marker-end="url(#a1)"/>
+<text x="492" y="452" font-size="12">consumes</text>
+
+<rect x="840" y="345" width="150" height="70" class="bx"/>
+<text x="915" y="372" text-anchor="middle" class="b" font-size="13">merchant webhook</text>
+<text x="915" y="392" text-anchor="middle" font-size="12">their /webhooks URL</text>
+<line x1="560" y1="377" x2="838" y2="380" class="ln" marker-end="url(#a1)"/>
+<text x="700" y="368" text-anchor="middle" font-size="12">signed POST, retried</text>
+</svg>
+</div>
+<figcaption>One Spring Boot app and one database. The yellow box is the heart of it: a money move, its state change and the event that announces it commit together or not at all. Dashed boxes are still open: Kafka (keep it, or let the relay feed the webhook sender directly) and the demo shop.</figcaption>
+</figure>
+
+<div class="figs">
+<div><b>3 days</b><span>Fri to Sun, live Monday morning</span></div>
+<div><b>3 rows</b><span>per payment: customer, merchant and platform fee, summing to zero</span></div>
+<div><b>1 transaction</b><span>for the money, the state change and the event</span></div>
+<div><b>0 floats</b><span>money is whole paise in a <code>long</code></span></div>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#open">To decide</a><a href="#parts">Parts</a><a href="#stack">Stack</a><a href="#structure">Folders</a><a href="#database">Database</a><a href="#api">API</a><a href="#flows">Flows</a><a href="#money">Money rules</a><a href="#dev">Dev setup</a><a href="#deploy">Deploy</a><a href="#plan">Plan</a><a href="#decisions">Decisions</a><a href="#later">Later</a>
+</nav>
+</div>
+</header>
+
+<section class="band pl" id="open">
+<div class="in">
+<h2>Still to decide before building</h2>
+<div class="cols">
+<div><h3>Kafka <span class="tag open">Open</span></h3><p>Keep it between the outbox and the webhook sender, for the resume and so other consumers could read events later. Or cut it and let the relay hand events straight to the sender. Cutting is a small change, so Kafka is also the first thing to drop if Sunday runs short.</p></div>
+<div><h3>Demo shop <span class="tag open">Open</span></h3><p>A tiny merchant app, like feature-flags' <code>sample-client-app</code>, whose Buy button calls <code>/v1</code> with an API key. It shows the real merchant flow and makes the demo GIF.</p></div>
+<div><h3>Platform fee rules <span class="tag open">Open</span></h3><p>The fee formula (a flat amount or a percentage, rounded to whole paise), and what a partial refund does to the fee: keep it, or reverse it in proportion. A full refund reversing all three rows is proposed.</p></div>
+<div><h3>Architecture list <span class="tag prop">Proposed</span></h3><p>The ten choices under Decisions marked Proposed. Each needs your OK or a change. Deploy target (Oracle VM or the free-tier fallback) is settled on Sunday.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="parts">
+<div class="in">
+<h2>Three parts, and only two are deployed</h2>
+<p>One Maven project with a parent <code>pom.xml</code>. The dashboard is a separate npm folder, as in feature-flags.</p>
+<table class="stack">
+<thead><tr><th>Part</th><th>What it is</th><th>Where it runs</th><th>Built on</th></tr></thead>
+<tbody>
+<tr><td><code>payments-server</code></td><td>Accounts and UPI IDs, the ledger, transfers, payment requests, refunds, idempotency, outbox, webhooks, rate limits and login</td><td>Oracle VM in Docker, or the free-tier fallback</td><td>Fri, Sat</td></tr>
+<tr><td><code>dashboard</code></td><td>One Next.js + TypeScript app with two areas: a phone-sized customer app and a merchant dashboard</td><td>Same as the server, or Vercel</td><td>Sun</td></tr>
+<tr><td><code>demo-shop</code> <span class="tag open">Open</span></td><td>Small Spring Boot app acting as a merchant's server: creates payment requests and receives webhooks</td><td>Your Mac, for the demo</td><td>Sun</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="band pl" id="stack">
+<div class="in">
+<h2>Stack: feature-flags' conventions, plus the money parts</h2>
+<table class="stack">
+<thead><tr><th>Area</th><th>Choice</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Language</td><td>Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, JDBC, Kafka, Data Redis, Actuator)</td><td>Same versions as feature-flags</td></tr>
+<tr><td>Database</td><td>PostgreSQL 18, Flyway</td><td>Flyway owns the schema; with no JPA, nothing else touches it</td></tr>
+<tr><td>Data access</td><td>Plain SQL with <code>JdbcClient</code> <span class="tag prop">Proposed</span></td><td>Every lock and conditional update is visible in the code. feature-flags already shows JPA</td></tr>
+<tr><td>Money</td><td>Whole paise in a <code>long</code></td><td>No rounding errors; ₹499.00 is <code>49900</code></td></tr>
+<tr><td>Events</td><td>Outbox table, relay, Kafka <span class="tag open">Open</span></td><td>An event is saved in the same transaction as the change it announces</td></tr>
+<tr><td>Rate limits</td><td>Redis token bucket in a Lua script</td><td>Shared by every app instance, and atomic</td></tr>
+<tr><td>Login</td><td>JWT for people; SHA-256-hashed API keys for merchant servers; bcrypt PIN</td><td>Two security filter chains, as in feature-flags</td></tr>
+<tr><td>Errors</td><td>ProblemDetail from a <code>GlobalExceptionHandler</code></td><td>Same as feature-flags</td></tr>
+<tr><td>API docs</td><td>springdoc-openapi (Swagger UI)</td><td>Browsable, testable API</td></tr>
+<tr><td>Dashboard</td><td>Next.js 16, TypeScript, plain CSS</td><td>Same as feature-flags' dashboard</td></tr>
+<tr><td>Metrics</td><td>Actuator + Micrometer</td><td>Payment counts and webhook retries for the demo</td></tr>
+<tr><td>Tests</td><td>Core only, with Testcontainers: ledger, transfers, idempotency, payment-request flow</td><td>The parts that can lose money</td></tr>
+<tr><td>Containers</td><td>Docker Compose for PostgreSQL, Kafka and Redis; one <code>.env</code> for Compose and Spring</td><td>Same as feature-flags</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="band" id="structure">
+<div class="in">
+<h2>Folder structure</h2>
+<p>Grouped by feature, each with controller → service → repository, as in feature-flags.</p>
+<div class="code"><button type="button" data-copy="tree">Copy</button>
+<pre id="tree">payments-platform/
+├── pom.xml                      parent: modules, shared versions
+├── compose.yaml                 PostgreSQL, Kafka, Redis (named containers and volumes)
+├── Dockerfile                   builds payments-server's image
+├── .env / .env.example          settings and secrets (git-ignored) / same keys, no values
+├── DECISIONS.md                 why each choice was made
+├── README.md, docs/demo.gif
+├── scripts/demo-transfers.sh    1,000 parallel transfers, then checks the totals
+│
+├── payments-server/
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/com/paymentsplatform/server/
+│       │   ├── PaymentsServerApplication.java
+│       │   ├── auth/            AuthController, AuthService, JwtService, PinService, SecurityConfig, User
+│       │   ├── account/         Account, AccountController (balance, passbook), UpiId, AccountRepository
+│       │   ├── ledger/          LedgerService (post a transaction, ordered locks), LedgerRepository, Posting
+│       │   ├── transfer/        TransferController, TransferService (send money, add money)
+│       │   ├── merchant/        Merchant, MerchantController, ApiKeyService, ApiKeyFilter
+│       │   ├── payment/         PaymentRequest, PaymentController, PaymentService, ExpiryJob, RefundService
+│       │   ├── idempotency/     IdempotencyService, IdempotencyRepository
+│       │   ├── outbox/          OutboxWriter, OutboxRelay
+│       │   ├── webhook/         WebhookConsumer, DeliveryService, Signer (HMAC), RetryJob, WebhookController
+│       │   ├── ratelimit/       RateLimitFilter, TokenBucket
+│       │   └── common/          GlobalExceptionHandler, Money
+│       ├── main/resources/
+│       │   ├── application.yaml
+│       │   ├── ratelimit/token_bucket.lua
+│       │   └── db/migration/    V1__users_and_merchants.sql, V2__accounts.sql
+│       └── test/java/…          LedgerConcurrencyTest, IdempotencyTest, PaymentRaceTest
+│
+├── demo-shop/                   (open) a merchant's server for the demo
+│
+└── dashboard/                   Next.js, npm
+    ├── app/                     login/, signup/, (customer) home, send, requests, passbook
+    │                            merchant/: keys, payment links, payments, refunds, webhooks
+    └── lib/                     api.ts, types.ts, money.ts</pre>
+</div>
+</div>
+</section>
+
+<section class="band pl" id="database">
+<div class="in">
+<h2>Database: every money move is ledger rows that sum to zero</h2>
+<p>A top-up or a transfer writes two rows to <code>ledger_entries</code>. A payment writes three: customer −₹499, merchant +₹489 and platform fee +₹10 (example fee). The rows of one transaction always sum to zero, so money is never created or lost. Customer and merchant accounts also store their balance for fast reads. For the two system accounts, the stored balance stays at zero. Their actual balances will come from the ledger.</p>
+<p>V2 creates wallets and requires exactly one of <code>user_id</code>, <code>merchant_id</code> or <code>system_type</code>. It creates two internal accounts, <code>TOP_UP</code> for simulated deposits and <code>PLATFORM_FEE</code> for our share of payments. Their reserved IDs are <code>topup@pay</code> and <code>platform@pay</code>, respectively.</p>
+<figure>
+<div class="wide">
+<svg viewBox="0 0 1000 545" role="img" aria-label="Built in V1: users, merchants and api_keys. A user owns at most one merchant; a merchant has many API keys. V2 adds user, merchant and system accounts. Planned: an account has many ledger entries; a transaction has many ledger entries; a merchant has many payment requests. outbox_events has no foreign key.">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="12">
+<rect x="10" y="30" width="230" height="204" class="bt"/>
+<text x="22" y="53" class="b" font-size="14">users</text>
+<rect x="196" y="40" width="34" height="18" class="vt"/><text x="213" y="53" text-anchor="middle" class="vtx">V1</text>
+<text x="22" y="75">id</text><text x="22" y="93">email (unique)</text><text x="22" y="111">password_hash</text><text x="22" y="129">name</text><text x="22" y="147">role: CUSTOMER or MERCHANT</text><text x="22" y="165">pin_hash (customers must have one)</text><text x="22" y="183">failed_pin_attempts</text><text x="22" y="201">pin_locked_until</text><text x="22" y="219">created_at</text>
+
+<rect x="330" y="30" width="240" height="150" class="bt"/>
+<text x="342" y="53" class="b" font-size="14">merchants</text>
+<rect x="526" y="40" width="34" height="18" class="vt"/><text x="543" y="53" text-anchor="middle" class="vtx">V1</text>
+<text x="342" y="75">id</text><text x="342" y="93">owner_user_id (unique)</text><text x="342" y="111">name</text><text x="342" y="129">webhook_url</text><text x="342" y="147">webhook_secret</text><text x="342" y="165">created_at</text>
+
+<rect x="660" y="30" width="240" height="150" class="bt"/>
+<text x="672" y="53" class="b" font-size="14">api_keys</text>
+<rect x="856" y="40" width="34" height="18" class="vt"/><text x="873" y="53" text-anchor="middle" class="vtx">V1</text>
+<text x="672" y="75">id</text><text x="672" y="93">merchant_id</text><text x="672" y="111">name</text><text x="672" y="129">key_hash (unique)</text><text x="672" y="147">revoked_at</text><text x="672" y="165">created_at</text>
+
+<rect x="10" y="300" width="210" height="112" class="bx"/>
+<text x="22" y="323" class="b" font-size="14">accounts</text><text x="208" y="323" text-anchor="end" class="m" font-size="11">V2</text>
+<text x="22" y="345">id</text><text x="22" y="363">upi_id (unique)</text><text x="22" y="381">user / merchant / system</text><text x="22" y="399">balance_paise (wallets ≥ 0)</text>
+
+<rect x="290" y="300" width="210" height="112" class="bx dash"/>
+<text x="302" y="323" class="b" font-size="14">ledger_entries</text><text x="488" y="323" text-anchor="end" class="m" font-size="11">planned</text>
+<text x="302" y="345">transaction_id</text><text x="302" y="363">account_id</text><text x="302" y="381">amount_paise (+ / −)</text><text x="302" y="399">balance_after</text>
+
+<rect x="570" y="300" width="160" height="112" class="bx dash"/>
+<text x="582" y="323" class="b" font-size="14">transactions</text><text x="718" y="323" text-anchor="end" class="m" font-size="11">planned</text>
+<text x="582" y="345">id</text><text x="582" y="363">type</text><text x="582" y="381">reference</text><text x="582" y="399">created_at</text>
+
+<rect x="790" y="300" width="200" height="166" class="bx dash"/>
+<text x="802" y="323" class="b" font-size="14">payment_requests</text><text x="978" y="338" text-anchor="end" class="m" font-size="11">planned</text>
+<text x="802" y="345">merchant_id</text><text x="802" y="363">customer_account_id</text><text x="802" y="381">amount_paise</text><text x="802" y="399">status</text><text x="802" y="417">expires_at</text><text x="802" y="435">refunded_paise</text><text x="802" y="453">transaction_id</text>
+
+<rect x="570" y="440" width="160" height="94" class="bx dash"/>
+<text x="582" y="463" class="b" font-size="14">outbox_events</text>
+<text x="582" y="485">id, type</text><text x="582" y="503">payload (JSONB)</text><text x="582" y="521">published_at</text>
+
+<line x1="240" y1="93" x2="328" y2="93" class="ln" marker-end="url(#a2)"/><text x="284" y="85" text-anchor="middle">1 : 1</text>
+<line x1="570" y1="93" x2="658" y2="93" class="ln" marker-end="url(#a2)"/><text x="614" y="85" text-anchor="middle">1 : many</text>
+<line x1="115" y1="234" x2="115" y2="298" class="ln" marker-end="url(#a2)"/><text x="121" y="262">owner</text>
+<polyline points="360,180 360,272 170,272 170,298" class="ln" marker-end="url(#a2)"/><text x="265" y="266" text-anchor="middle">owner</text>
+<polyline points="450,180 450,256 890,256 890,298" class="ln dash" marker-end="url(#a2)"/><text x="670" y="250" text-anchor="middle">1 : many</text>
+<line x1="220" y1="363" x2="288" y2="363" class="ln dash" marker-end="url(#a2)"/><text x="254" y="355" text-anchor="middle">1 : many</text>
+<line x1="570" y1="363" x2="502" y2="363" class="ln dash" marker-end="url(#a2)"/><text x="536" y="355" text-anchor="middle">1 : many</text>
+</g>
+</svg>
+</div>
+<figcaption>Solid boxes show tables defined by Flyway. Dashed boxes and arrows are planned. Each user can own at most one business. Each user or merchant can have at most one wallet. <code>ledger_entries</code> is the ledger itself. <code>outbox_events</code> has no foreign key: its row is written in the same transaction as the change it announces.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th>Table</th><th>Holds</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><code>users</code></td><td>Customers and merchant staff: email, password hash, name, role, PIN hash, failed PIN tries, lock time</td><td><b>Built, V1</b></td></tr>
+<tr><td><code>merchants</code></td><td>Business name, its owner's login (one per merchant), webhook URL and secret</td><td><b>Built, V1</b></td></tr>
+<tr><td><code>api_keys</code></td><td>Merchant server keys, stored only as SHA-256 hashes, each revocable</td><td><b>Built, V1</b></td></tr>
+<tr><td><code>accounts</code></td><td>One wallet per customer or merchant, with UPI ID and stored balance; plus the top-up and platform fee accounts, whose balances will come from ledger entries</td><td><b>Built, V2</b></td></tr>
+<tr><td><code>transactions</code></td><td>One row per money move: top-up, transfer, payment or refund</td><td class="mut">Planned</td></tr>
+<tr><td><code>ledger_entries</code></td><td>The rows of each transaction: two for a top-up or transfer, three for a payment</td><td class="mut">Planned</td></tr>
+<tr><td><code>payment_requests</code></td><td>"Pay ₹499 for order #123": status, expiry, how much is refunded</td><td class="mut">Planned</td></tr>
+<tr><td><code>refunds</code></td><td>Each full or partial refund, linked to its payment and its transaction</td><td class="mut">Planned</td></tr>
+<tr><td><code>idempotency_keys</code></td><td>Key + who sent it, a hash of the request, and the saved response</td><td class="mut">Planned</td></tr>
+<tr><td><code>outbox_events</code></td><td>Events waiting to be published</td><td class="mut">Planned</td></tr>
+<tr><td><code>webhook_deliveries</code></td><td>One row per event per merchant: attempts, next try, status, last error</td><td class="mut">Planned</td></tr>
+</tbody>
+</table>
+
+<h3 style="margin-top:32px">A merchant's API key: created, used, revoked</h3>
+<div class="cols">
+<div><p><b>Create.</b> Merchant staff, logged in with a JWT, call <code>POST /api/merchant/api-keys</code> with a name. The server makes a key from 32 random bytes, saves only its SHA-256 hash in <code>key_hash</code> and returns the full key once. It can never be shown again.</p></div>
+<div><p><b>Use.</b> The merchant's server sends the key on every <code>/v1</code> call as <code>Authorization: Bearer &lt;key&gt;</code>. The API key filter hashes it and looks for a row with that <code>key_hash</code> and no <code>revoked_at</code>: one lookup on the unique index. The row says which merchant is calling.</p></div>
+<div><p><b>Revoke.</b> <code>DELETE /api/merchant/api-keys/{id}</code> sets <code>revoked_at</code> and returns 204. A repeat returns 409 (API key already revoked) and preserves the original timestamp. A missing key or another merchant’s key returns 404. Using a revoked key on <code>/v1</code> returns 401.</p></div>
+</div>
+<p style="margin-top:16px"><b>Why <code>id</code> and <code>key_hash</code> are separate.</b> <code>id</code> is the key's public handle: short, never changes and safe to show. The dashboard lists keys by it, the revoke URL carries it, and later the rate limiter will count calls per <code>id</code>. <code>key_hash</code> has one job: finding the key that a request sends. It is derived from the secret, so it stays inside the database, out of URLs, logs and other tables. Because only the hash is stored, a database leak gives nobody a working key. SHA-256 rather than BCrypt, because the key is already long and random, and every <code>/v1</code> call has to check it fast.</p>
+</div>
+</section>
+
+<section class="band" id="api">
+<div class="in">
+<h2>Three APIs, two kinds of login <span class="tag">Planned</span></h2>
+<div class="cols">
+<div>
+<h3>Customers: <code>/api/**</code>, JWT</h3>
+<table class="stack">
+<thead><tr><th>Request</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>POST /api/auth/signup</code></td><td>Account, wallet and UPI ID; sets a PIN</td></tr>
+<tr><td><code>POST /api/auth/login</code></td><td>Returns a JWT</td></tr>
+<tr><td><code>GET /api/me</code></td><td>Profile, UPI ID, balance</td></tr>
+<tr><td><code>POST /api/wallet/add-money</code></td><td>Simulated top-up</td></tr>
+<tr><td><code>POST /api/transfers</code></td><td>Send to a UPI ID, with PIN</td></tr>
+<tr><td><code>GET /api/passbook</code></td><td>Statement, newest first</td></tr>
+<tr><td><code>GET /api/payment-requests</code></td><td>Requests waiting for you</td></tr>
+<tr><td><code>POST …/{id}/approve</code>, <code>…/decline</code></td><td>Pay with PIN, or refuse</td></tr>
+</tbody>
+</table>
+</div>
+<div>
+<h3>Merchant staff: <code>/api/merchant/**</code>, JWT</h3>
+<table class="stack">
+<thead><tr><th>Request</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>POST /api/auth/signup/merchant</code></td><td>Business account and <code>shop@pay</code> ID</td></tr>
+<tr><td><code>GET, POST …/api-keys</code>, <code>DELETE …/{id}</code></td><td>Keys, shown once; revoke</td></tr>
+<tr><td><code>POST …/payment-links</code></td><td>Create a request by hand</td></tr>
+<tr><td><code>GET …/payments</code></td><td>Payments and their status</td></tr>
+<tr><td><code>POST …/payments/{id}/refunds</code></td><td>Full or partial refund</td></tr>
+<tr><td><code>PUT …/webhook</code></td><td>Set the URL; rotate the secret</td></tr>
+<tr><td><code>GET …/webhook-deliveries</code>, <code>POST …/{id}/replay</code></td><td>Delivery log; resend</td></tr>
+</tbody>
+</table>
+</div>
+<div>
+<h3>Merchant servers: <code>/v1/**</code>, API key</h3>
+<table class="stack">
+<thead><tr><th>Request</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>POST /v1/payment-requests</code></td><td>Ask a customer to pay: UPI ID, amount, order ref, expiry</td></tr>
+<tr><td><code>GET /v1/payment-requests/{id}</code></td><td>Status</td></tr>
+<tr><td><code>POST /v1/payment-requests/{id}/refunds</code></td><td>Refund</td></tr>
+</tbody>
+</table>
+<p class="mut" style="margin-top:12px">Every money-moving call takes an <code>Idempotency-Key</code> header. <code>/v1</code> is rate-limited per key: over the limit returns 429 with <code>Retry-After</code>.</p>
+</div>
+</div>
+<h3 style="margin-top:28px">What a webhook looks like</h3>
+<div class="code"><button type="button" data-copy="hook">Copy</button>
+<pre id="hook">POST https://shop.example.com/webhooks
+X-Pay-Signature: t=1766138102,v1=HMAC-SHA256(secret, "1766138102." + body)
+
+{
+  "id": "evt_8f3a…",
+  "type": "payment.approved",            // also: declined, expired, refunded
+  "created_at": "2026-12-19T10:15:02Z",
+  "data": { "payment_request_id": "pr_41c…", "order_ref": "#123", "amount_paise": 49900 }
+}</pre>
+</div>
+<p class="mut" style="margin-top:8px">Example values. The merchant recomputes the HMAC with its secret, rejects old timestamps, and ignores an <code>id</code> it has already seen.</p>
+</div>
+</section>
+
+<section class="band pl" id="flows">
+<div class="in">
+<h2>Three flows carry the whole design <span class="tag">Planned</span></h2>
+<div class="cols">
+<div>
+<h3>A customer approves a payment</h3>
+<ol>
+<li>The PIN is checked; 5 wrong tries lock it for 15 minutes.</li>
+<li>One transaction: save the idempotency key, then claim the request with <code>UPDATE … WHERE status = 'PENDING'</code>. 0 rows → 409.</li>
+<li>Lock both accounts, lower ID first; check the balance.</li>
+<li>Write the transaction and its three ledger rows (customer −, merchant + net of fee, platform + fee), the two new balances and an outbox row. Commit.</li>
+</ol>
+</div>
+<div>
+<h3>The merchant hears about it</h3>
+<ol>
+<li>The relay takes unsent outbox rows with <code>FOR UPDATE SKIP LOCKED</code> and publishes them to Kafka, keyed by merchant, so each merchant's events stay in order.</li>
+<li>The sender consumes each event and creates one delivery row per merchant.</li>
+<li>It POSTs, signed. 2xx → delivered. Otherwise it retries after 1 min, 5 min, 30 min, 2 h, 6 h…; after 8 tries the delivery is DEAD until replayed.</li>
+</ol>
+</div>
+<div>
+<h3>A request is retried</h3>
+<ol>
+<li>Same key, same body → the saved response comes back; nothing moves twice.</li>
+<li>Same key, different body → 422.</li>
+<li>Two copies at once → the second waits on the key's row, then gets the saved response.</li>
+<li>Expiry: a job every 10 s runs <code>UPDATE … SET status = 'EXPIRED' WHERE status = 'PENDING' AND expires_at &lt; now()</code>, so approve and expire can never both win.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="money">
+<div class="in">
+<h2>Money rules the code never breaks</h2>
+<div class="cols">
+<ul>
+<li>Amounts are whole paise in a <code>long</code>, always above zero.</li>
+<li>Each transaction's ledger rows sum to zero, and all balances together sum to zero, the system accounts included.</li>
+<li>System accounts keep <code>balance_paise</code> at zero so concurrent payments avoid updating the same row.</li>
+<li>Customer and merchant balances never go below zero; a database check backs up the code.</li>
+<li>Accounts are always locked in ID order, so two transfers can't deadlock.</li>
+<li>Every state change is one conditional <code>UPDATE</code>; the row count says who won.</li>
+<li>Refunds can't exceed the payment: <code>refunded_paise</code> only grows through a conditional update.</li>
+</ul>
+<div>
+<div class="code"><button type="button" data-copy="sql">Copy</button>
+<pre id="sql">-- 1. claim the request: approve, decline and expire can't all win
+UPDATE payment_requests SET status = 'APPROVED'
+ WHERE id = :id AND status = 'PENDING' AND expires_at > now();
+-- 0 rows → someone else got there first → 409
+
+-- 2. lock both accounts, lower id first
+SELECT id, balance_paise FROM accounts
+ WHERE id IN (:payer, :payee) ORDER BY id FOR UPDATE;
+
+-- 3. three rows that sum to zero, and the event, in the same transaction
+--    (example fee: ₹10; the platform account is never locked)
+INSERT INTO ledger_entries (transaction_id, account_id, amount_paise)
+VALUES (:tx, :payer, -49900), (:tx, :payee, 48900), (:tx, :platform, 1000);
+INSERT INTO outbox_events (type, payload) VALUES ('payment.approved', :json);</pre>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band pl" id="dev">
+<div class="in">
+<h2>Dependencies in Docker; the app in IntelliJ</h2>
+<table class="stack">
+<thead><tr><th>When</th><th>In Docker</th><th>How you start it</th></tr></thead>
+<tbody>
+<tr><td>Daily development</td><td>PostgreSQL, Kafka, Redis</td><td><code>docker compose up -d</code>, then Run in IntelliJ; DevTools restarts on change</td></tr>
+<tr><td>Dashboard</td><td>Nothing</td><td><code>npm run dev</code></td></tr>
+<tr><td>Tests</td><td>Testcontainers</td><td>Containers named <code>payments-platform-test-*</code>, label <code>temp=true</code>, data on tmpfs</td></tr>
+<tr><td>Production</td><td>Everything</td><td>See Deploy</td></tr>
+</tbody>
+</table>
+<p style="margin-top:16px">Containers are <code>payments-platform-dev-postgres</code>, <code>-kafka</code> and <code>-redis</code>. PostgreSQL and Kafka keep their data in named volumes labelled <code>keep=true</code>; Redis keeps none, since rate-limit counters can be lost. Ports come from <code>.env</code> (<code>POSTGRES_PORT</code>, <code>KAFKA_PORT</code>, <code>REDIS_PORT</code>; defaults 5432, 9092, 6379), so anyone can pick their own. Server 8080, dashboard 3000. Run one project at a time. Docker Desktop must be running.</p>
+</div>
+</section>
+
+<section class="band" id="deploy">
+<div class="in">
+<h2>Deploy: Oracle VM if it comes, free tiers if not</h2>
+<p>Decided on Sunday; live on Monday morning either way.</p>
+<div class="cols">
+<div>
+<h3>Plan A: Oracle A1, Mumbai</h3>
+<p>2 OCPU / 12 GB (or 1 / 6). Docker Compose runs PostgreSQL, Kafka, Redis, the server and the dashboard, with Caddy in front for HTTPS: the same setup as your Mac.</p>
+<p class="mut">A watcher on the Angel One VM checks every 15 s, creates the VM the moment Mumbai has room, and messages you on Telegram.</p>
+</div>
+<div>
+<h3>Plan B: free tiers</h3>
+<p>Server on a free 1 GB Oracle micro (also watched) or a free host; PostgreSQL on Neon; Kafka and Valkey on Aiven; dashboard on Vercel.</p>
+<p class="mut">Aiven's free Kafka switches off after 24 h with no traffic, so the server sends an hourly heartbeat event.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band pl" id="plan">
+<div class="in">
+<h2>Three days: the money core first, the screens last</h2>
+<p>Core tests are written alongside the code they protect.</p>
+<div class="plan" id="planrows"></div>
+<div class="scale"><div></div><div></div><div><span>Fri</span><span>Sat am</span><span>Sat pm</span><span>Sun am</span><span>Sun pm</span><span>Mon</span></div></div>
+</div>
+</section>
+
+<section class="band" id="decisions">
+<div class="in">
+<h2>Decisions, for DECISIONS.md in your own words</h2>
+<p><span class="tag done">Decided</span> <span class="tag prop">Proposed</span> waiting for your OK <span class="tag open">Open</span></p>
+<div class="dec" id="decrows"></div>
+</div>
+</section>
+
+<section class="band pl" id="later">
+<div class="in">
+<h2>Later, once version 1 works</h2>
+<div class="cols">
+<ul>
+<li>Real money: bank and UPI rails, KYC and settlement need a licence and a partner bank; here top-ups are simulated</li>
+<li>A busy merchant's account becomes a lock queue: split it into sub-accounts</li>
+<li>Change data capture (Debezium) instead of a polling relay</li>
+<li>A second server instance and more Kafka consumers</li>
+</ul>
+<ul>
+<li>QR codes for UPI IDs</li>
+<li>Email or SMS notifications, fraud checks, disputes</li>
+<li>Audit log and an admin console</li>
+<li>Tests beyond the core, and a CI test step</li>
+</ul>
+</div>
+</div>
+</section>
+
+<script>
+{
+const S=['Fri','Sat am','Sat pm','Sun am','Sun pm','Mon am'];
+const plan=[
+[0,1,'Done: setup, with parent pom, payments-server, compose.yaml (PostgreSQL, Kafka, Redis), Flyway V1 and one .env'],
+[0,1,'Login: customer and merchant sign-up with @pay IDs, JWT, PIN, merchant API keys'],
+[0,2,'Ledger: accounts, transactions, two-row entries, add money, transfers with ordered locks, idempotency keys'],
+[1,1,'Tests: 1,000 parallel transfers keep the total; a repeated request never charges twice'],
+[1,2,'Payment requests: create with an API key, approve with PIN, decline, expiry job, full and partial refunds, approve-vs-expire test'],
+[2,1,'Outbox and relay, Kafka, webhook sender with HMAC, retries, DEAD and replay'],
+[2,1,'Redis rate limiting, Actuator metrics, Swagger UI'],
+[3,1,'Dashboard: customer area (sign up, balance, add money, send, approve, passbook)'],
+[3,2,'Dashboard: merchant area (keys, payment links, payments, refunds, webhook log)'],
+[4,1,'Demo script and load numbers; demo shop if kept; README, DECISIONS.md, demo GIF'],
+[4,1,'Deploy: Oracle VM or free tiers'],
+[5,1,'Live. Walk through the core code until you can explain it']
+];
+document.getElementById('planrows').innerHTML=plan.map(([s,n,t])=>{
+const d=n>1?`${S[s]}–${S[s+n-1]}`:S[s];
+return `<div class="row"><div class="d">${d}</div><div>${t}</div><div class="trk" aria-hidden="true"><i style="left:${s/6*100}%;width:${n/6*100}%"></i></div></div>`;
+}).join('');
+
+const T={d:['done','Decided'],p:['prop','Proposed'],o:['open','Open']};
+const dec=[
+['d','One Next.js app, two areas','Customers and merchant staff sign up in the UI; regular people don\'t use APIs, and the project should look real.'],
+['d','Simulated platform fee','A payment writes three rows: customer −₹499, merchant +₹489, platform +₹10 (example). transactions and ledger_entries both stay.'],
+['p','Full refund reverses all three rows','The customer gets everything back; merchant and platform each return their share.'],
+['o','Fee formula and partial-refund fee','Flat or percentage, rounded to whole paise; on a partial refund the platform keeps the fee or reverses it in proportion.'],
+['d','System balances come from the ledger','The stored value stays at zero so payments can record fees without updating a shared balance row.'],
+['d','UPI IDs end in @pay','Like name@pay for customers and shop@pay for merchants.'],
+['d','Three days, live Monday morning','Friday to Sunday. The core and its tests come first, so a short Sunday cuts screens, not money safety.'],
+['d','Default ports','You run one project at a time, so there is nothing to clash with.'],
+['d','Oracle VM, with a fallback','A watcher grabs a free A1 VM when Mumbai has room. If none by Sunday, free tiers.'],
+['d','Core tests only','Ledger, transfers, idempotency and the payment-request flow: the code that can lose money.'],
+['p','One app, not microservices','A money move must happen in one database transaction; splitting services would turn that into a distributed problem.'],
+['p','Plain SQL with JdbcClient','Locks and conditional updates are visible in the code. JPA writes its SQL later, at flush time, which hides exactly what interviewers ask about.'],
+['p','Stored balance plus ledger rows','Reads are fast, and the rows prove every paisa. A check query compares them.'],
+['p','Row locks in account-ID order','FOR UPDATE stops two transfers from overdrawing; the fixed order stops them deadlocking.'],
+['p','Idempotency keys in PostgreSQL','The key commits or rolls back with the money move. In Redis the two could disagree after a crash.'],
+['p','One conditional UPDATE per state change','WHERE status = \'PENDING\' makes approve, decline and expire race safely without extra locks.'],
+['p','Transactional outbox','Writing the event in the same transaction avoids the dual write: no lost events, no events for rolled-back payments.'],
+['o','Kafka between outbox and webhooks','Decouples slow merchant servers and lets other consumers read events later. Cutting it is a small change.'],
+['p','Webhooks: HMAC, backoff, DEAD, replay','The signature proves who sent it; the timestamp stops replays; growing waits don\'t hammer a merchant that is down.'],
+['p','Redis token bucket','Shared across instances and atomic in one Lua script. Per API key, and per user for login and PIN tries.'],
+['p','JWT for people, API keys for servers, bcrypt PIN','The same two filter chains as feature-flags; the PIN locks after 5 wrong tries.']
+];
+document.getElementById('decrows').innerHTML=dec.map(([k,h,t])=>`<div><span class="tag ${T[k][0]}">${T[k][1]}</span><b>${h}</b><span class="mut">${t}</span></div>`).join('');
+
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
+try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}
+setTimeout(()=>{b.textContent='Copy'},1600);
+}));
+}
+</script>
+</body>
+</html>

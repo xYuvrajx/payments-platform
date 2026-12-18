@@ -1,0 +1,20 @@
+spring:
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      # IntelliJ starts from the repo root; listed last so it wins
+      - optional:file:.env[.properties]
+  application:
+    name: payments-server
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      # an amount of 499.5 paise is a 400, not quietly rounded
+      accept-float-as-int: false
+
+jwt:
+  secret: ${JWT_SECRET}
