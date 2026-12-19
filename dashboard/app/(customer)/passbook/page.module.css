@@ -1,0 +1,9 @@
+/* Striped into rows, so it looks like the list that replaces it */
+.loading {
+  height: 266px;
+  mask: repeating-linear-gradient(#000 0 56px, transparent 56px 70px);
+}
+
+.more {
+  text-align: center;
+}

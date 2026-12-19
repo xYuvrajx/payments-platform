@@ -1,0 +1,58 @@
+/* 48px boxes where there's room; in a narrow column (sign-up on a small phone) they share what there is */
+.pin {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  width: min(222px, 100%);
+}
+
+/* Invisible, over the boxes; a tap lands on the label, which focuses it without putting the caret between digits */
+.input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  height: var(--control);
+  background: var(--bg);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+}
+
+.box[data-filled="true"]::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.pin:has(.input:focus) .box[data-next="true"] {
+  border-color: var(--brand);
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.pin:has(.input[aria-invalid="true"]) .box {
+  border-color: var(--error);
+}
+
+.pin:has(.input[aria-invalid="true"]:focus) .box[data-next="true"] {
+  border-color: var(--error);
+  outline-color: var(--error);
+}
+
+/* High-contrast mode paints every background the page colour, which would hide the dots */
+@media (forced-colors: active) {
+  .box[data-filled="true"]::after {
+    background: CanvasText;
+  }
+}

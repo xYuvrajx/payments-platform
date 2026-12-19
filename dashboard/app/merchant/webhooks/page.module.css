@@ -1,0 +1,175 @@
+.urlForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--group-gap);
+}
+
+/* One right edge for the card's blocks, wide enough for a shown secret and its three buttons on one line */
+.urlForm,
+.offNotice,
+.secretField {
+  max-width: 760px;
+}
+
+/* The button lines up with the field, not with its label or the hint under it */
+.urlForm button {
+  align-self: start;
+  margin-top: 27px;
+}
+
+@container (max-width: 479px) {
+  .urlForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .urlForm button {
+    margin-top: 0;
+  }
+}
+
+.secretField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 14px;
+}
+
+/* Keep t + "." + body in one piece when the hint wraps */
+.secretField p code {
+  white-space: nowrap;
+}
+
+.secretRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Show/Hide and Copy/Copied keep one width, so the row doesn't jump */
+.secretRow button {
+  min-width: 88px;
+}
+
+.secretLoading {
+  height: var(--control);
+}
+
+@container (max-width: 559px) {
+  .secretRow :global(.secret) {
+    flex-basis: 100%;
+  }
+
+  .secretRow button {
+    flex: 1 1 0;
+  }
+}
+
+.headButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.event code {
+  font-weight: 600;
+}
+
+.order :global(.hint),
+.status :global(.hint) {
+  display: block;
+  margin-top: 2px;
+}
+
+/* Room for a short ref like #M-3000: the status column takes the spare width, so it would break at its hyphen */
+.order {
+  min-width: 7em;
+  overflow-wrap: anywhere;
+}
+
+.order :global(.hint) {
+  white-space: nowrap;
+}
+
+/* Two lines at most; the whole error is in the tooltip */
+.status :global(.hint) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.date {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.actions {
+  text-align: right;
+}
+
+@container (max-width: 599px) {
+  .table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "event status"
+      "order status"
+      "date actions";
+  }
+
+  .event {
+    grid-area: event;
+  }
+
+  .order {
+    grid-area: order;
+    font-size: 14px;
+  }
+
+  .order :global(.hint) {
+    display: inline;
+  }
+
+  .status {
+    grid-area: status;
+    justify-self: end;
+    max-width: 160px;
+    text-align: right;
+  }
+
+  /* Chrome drops the clamp's ellipsis on right-aligned text, so the hint is left-aligned and pushed right */
+  .status :global(.hint) {
+    width: fit-content;
+    margin-left: auto;
+    text-align: left;
+  }
+
+  .date {
+    grid-area: date;
+    font-size: 13px;
+  }
+
+  .actions {
+    grid-area: actions;
+    justify-self: end;
+  }
+
+  /* The ghost button's text, not its invisible box, lines up with the badges above it */
+  .actions :global(.ghost) {
+    margin-right: -12px;
+  }
+
+  .actions:empty {
+    display: none;
+  }
+}
+
+.loading {
+  height: 240px;
+}

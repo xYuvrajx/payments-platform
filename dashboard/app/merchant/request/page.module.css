@@ -1,0 +1,120 @@
+/* Who pays: two radio buttons drawn as cards */
+.target {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--group-gap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.target label {
+  flex-direction: row;
+  gap: 10px;
+  padding: 14px 16px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+  cursor: pointer;
+}
+
+.target label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.target input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--brand);
+}
+
+.target label:has(input:checked) {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
+/* The ring goes round the whole card, and only for keyboard users */
+.target input:focus-visible {
+  outline: none;
+}
+
+.target label:has(input:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@container (max-width: 479px) {
+  .target {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--group-gap);
+  align-items: start;
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.share p {
+  text-wrap: balance;
+}
+
+/* 12 across, like the button row under it, so the halves line up on phones */
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px var(--group-gap);
+}
+
+.link {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.linkRow button {
+  flex: 1;
+}
+
+@container (min-width: 480px) {
+  .link {
+    flex-basis: 0;
+  }
+
+  /* One width for Copy link, Copied and Share, so nothing moves when the link is copied */
+  .linkRow button {
+    flex: none;
+    min-width: 104px;
+  }
+}

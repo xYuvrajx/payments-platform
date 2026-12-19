@@ -1,0 +1,165 @@
+.create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--group-gap);
+  max-width: var(--form-width);
+}
+
+/* The button lines up with the field, not with its label or the hint under it */
+.create button {
+  align-self: start;
+  margin-top: 27px;
+}
+
+@container (max-width: 479px) {
+  .create {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .create button {
+    margin-top: 0;
+  }
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.date {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.actions {
+  text-align: right;
+}
+
+@container (max-width: 599px) {
+  .table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name status"
+      "date actions";
+  }
+
+  .name {
+    grid-area: name;
+  }
+
+  .status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .date {
+    grid-area: date;
+    font-size: 13px;
+  }
+
+  .actions {
+    grid-area: actions;
+    justify-self: end;
+  }
+}
+
+.newKey {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+.keyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--group-gap);
+}
+
+/* Wide enough for "Copy key" and "Copied", so the box beside it doesn't move */
+.keyRow button {
+  min-width: 110px;
+}
+
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exampleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--group-gap);
+}
+
+.example pre {
+  margin: 0;
+  padding: 14px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #e8ecf6;
+  background: var(--ink);
+  border-radius: var(--radius-inner);
+}
+
+.done {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@container (max-width: 479px) {
+  .keyRow button,
+  .done button {
+    width: 100%;
+  }
+}
+
+.cardTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.endpoints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--group-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.endpoints li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.endpoints code {
+  font-weight: 600;
+}
+
+/* POST and GET take the same room, so the paths line up */
+.method {
+  display: inline-block;
+  width: 5ch;
+}
+
+.path {
+  white-space: nowrap;
+}
+
+/* Too narrow for the longest path beside its method, so every method goes above its path */
+@container (max-width: 320px) {
+  .method {
+    display: block;
+  }
+}
+
+.loading {
+  height: 160px;
+}

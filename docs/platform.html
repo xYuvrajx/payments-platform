@@ -85,7 +85,7 @@ li{margin-bottom:6px}
 
 <header class="band">
 <div class="in">
-<p class="note"><i>Steps 1–7 done</i>The payments server includes sign-up and login, wallets, API keys, the ledger with transfers and idempotency keys, payment requests with the 2% fee, refunds and expiry, signed webhooks through the outbox and Kafka, Redis rate limits and core tests. The dashboard's customer area is built too: sign-up, balance, add money, send, approve with PIN and the passbook. The merchant area is next.</p>
+<p class="note"><i>Steps 1–7 done</i>The payments server includes sign-up and login, wallets, API keys, the ledger with transfers and idempotency keys, payment requests with the 2% fee, refunds and expiry, signed webhooks through the outbox and Kafka, Redis rate limits and core tests. The dashboard is built for phones, tablets and laptops: customers sign up, add money, send, pay requests and payment links on one /pay page with their PIN, and read the passbook; merchants see their balance, request payments or make links, refund, manage API keys and watch the webhook log. Demo script, README and deploy are next.</p>
 <h1>Payments platform</h1>
 <p class="lead">A UPI-style payments platform in Java and Spring Boot. Customers sign up, get an ID like <code>yuvraj@pay</code>, add money and pay each other. Merchants request payments, refund them in full or in part, and get a signed webhook for every event. The platform keeps a simulated fee on each payment. Built over three days, Friday to Sunday, and live on Monday morning.</p>
 
@@ -371,7 +371,8 @@ li{margin-bottom:6px}
 <tr><td><code>POST /api/transfers</code></td><td>Send to a UPI ID, with PIN</td></tr>
 <tr><td><code>GET /api/passbook</code></td><td>Transaction history, newest first. Read the wallet’s <code>ledger_entries</code> joined to <code>transactions</code>. No separate passbook table is needed.</td></tr>
 <tr><td><code>GET /api/payment-requests</code></td><td>Requests waiting for you</td></tr>
-<tr><td><code>POST …/{id}/approve</code>, <code>…/decline</code></td><td>Pay with PIN, or refuse</td></tr>
+<tr><td><code>GET /api/pay/{token}</code></td><td>The /pay page: a request sent to you, or a payment link anyone may pay once</td></tr>
+<tr><td><code>POST …/{token}/approve</code>, <code>…/decline</code></td><td>Pay with PIN, or refuse; a link can't be declined, and the first payer claims it</td></tr>
 </tbody>
 </table>
 </div>
@@ -382,7 +383,7 @@ li{margin-bottom:6px}
 <tbody>
 <tr><td><code>POST /api/auth/signup/merchant</code></td><td>Business account and <code>shop@pay</code> ID</td></tr>
 <tr><td><code>GET, POST …/api-keys</code>, <code>DELETE …/{id}</code></td><td>Keys, shown once; revoke</td></tr>
-<tr><td><code>POST …/payment-links</code></td><td>Create a request by hand</td></tr>
+<tr><td><code>POST …/payment-links</code></td><td>Create a request by hand: for a customer's UPI ID, or with none, a link anyone may pay once</td></tr>
 <tr><td><code>GET …/payments</code></td><td>Payments and their status</td></tr>
 <tr><td><code>POST …/payments/{id}/refunds</code></td><td>Full or partial refund</td></tr>
 <tr><td><code>GET, PUT …/webhook</code>, <code>POST …/webhook/secret</code></td><td>See or set the URL; rotate the secret</td></tr>
@@ -573,7 +574,7 @@ const plan=[
 [2,1,'Outbox and relay, Kafka, webhook sender with HMAC, retries, DEAD and replay',1],
 [2,1,'Redis rate limiting',1],
 [3,1,'Dashboard: customer area (sign up, balance, add money, send, approve, passbook)',1],
-[3,2,'Dashboard: merchant area (keys, payment links, payments, refunds, webhook log)'],
+[3,2,'Dashboard: merchant area (keys, payment links, payments, refunds, webhook log)',1],
 [4,1,'Demo script and load numbers; demo shop if kept; README, DECISIONS.md, demo GIF'],
 [4,1,'Deploy: Oracle VM or free tiers'],
 [5,1,'Live. Walk through the core code until you can explain it']

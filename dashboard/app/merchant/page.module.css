@@ -1,0 +1,172 @@
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--group-gap);
+}
+
+.balance,
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+}
+
+/* The border puts its text on the same lines as the bordered white tiles */
+.balance {
+  grid-column: 1 / -1;
+  color: var(--on-brand);
+  background: var(--brand);
+  border: 1px solid var(--brand);
+}
+
+/* 400, not the 500 links get, so the label and note match the balance tile */
+.figure {
+  position: relative;
+  font-weight: 400;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+@media (hover: hover) {
+  .figure:hover {
+    border-color: var(--field-border);
+    box-shadow: 0 2px 8px rgba(20, 26, 42, 0.06);
+  }
+}
+
+/* A tile opens a list; touch screens have no hover to say so */
+.figure svg {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  color: var(--muted);
+  translate: 0 -50%;
+}
+
+.label {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.number {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.balance .label,
+.balance .note {
+  color: var(--on-brand-muted);
+}
+
+.bad {
+  color: var(--error);
+}
+
+/* min-content keeps a big balance on one line */
+@media (min-width: 720px) {
+  .figures {
+    grid-template-columns: minmax(min-content, 3fr) minmax(0, 2fr) minmax(0, 2fr);
+  }
+
+  .balance {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 960px) {
+  .figures {
+    gap: 16px;
+  }
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* By the card's width: from 960 to 1100 the sidebar leaves the card narrower than on a tablet */
+@container (min-width: 720px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--group-gap);
+  }
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
+  padding: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+}
+
+.step b {
+  color: var(--brand);
+  text-wrap: balance;
+}
+
+.stepMark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 50%;
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-wrap: pretty;
+}
+
+.stepDone b {
+  color: var(--muted);
+}
+
+.stepDone .stepMark {
+  color: var(--muted);
+  background: var(--out-soft);
+}
+
+@media (hover: hover) {
+  .step:hover {
+    background: var(--brand-soft);
+    border-color: var(--field-border);
+  }
+
+  /* Its own background would vanish into the hovered tile */
+  .step:hover .stepMark {
+    background: var(--bg);
+  }
+}
+
+/* Five grey rows, for the five latest payments */
+.loading {
+  height: 336px;
+  mask: repeating-linear-gradient(#000 0 56px, transparent 56px 70px);
+}

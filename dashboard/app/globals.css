@@ -1,0 +1,585 @@
+/* White, one blue for actions, green only for money coming in */
+:root {
+  --bg: #ffffff;
+  --fill: #f2f4f9;
+  --ink: #141a2a;
+  --muted: #5a6275;
+  --brand: #1f4fd1;
+  --brand-hover: #163a9c;
+  --brand-soft: #eef2fb;
+  --on-brand: #ffffff;
+  --on-brand-muted: #d3defb;
+  --line: #dfe5f2;
+  --line-soft: #edf0f6;
+  --field-border: #c8d0e2;
+  --in: #15803d;
+  --in-soft: #eaf6ee;
+  --out-soft: #eef0f4;
+  --pending: #9a4a00;
+  --pending-soft: #fff1e0;
+  --error: #b3261e;
+  --error-soft: #fdeceb;
+  --sans: var(--font-sans), system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Sizes: use these instead of new numbers */
+  --page-gap: 24px;
+  --group-gap: 12px;
+  --field-gap: 18px;
+  --card-pad: 20px;
+  --form-width: 560px;
+  --control: 46px;
+  --control-small: 40px;
+  --radius-card: 16px;
+  --radius-inner: 12px;
+  --radius-control: 10px;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --card-pad: 16px;
+  }
+}
+
+/* A fingertip needs 44px; a mouse pointer doesn't */
+@media (pointer: coarse) {
+  :root {
+    --control-small: 44px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.5 var(--sans);
+  /* Digits of equal width, so amounts line up in lists */
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (min-width: 960px) {
+  h1 {
+    font-size: 28px;
+  }
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--brand);
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  padding: 11px 12px;
+  background: var(--bg);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+input[aria-invalid="true"]:focus-visible {
+  outline-color: var(--error);
+}
+
+/* Drawn by us: native selects differ in height and look per browser */
+select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235a6275' stroke-width='1.8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  cursor: pointer;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  min-height: var(--control);
+  padding: 10px 16px;
+  color: var(--on-brand);
+  background: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+/* Busy buttons use aria-disabled, not disabled: a disabled button drops keyboard focus */
+button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.secondary {
+  color: var(--ink);
+  background: var(--bg);
+  border-color: var(--field-border);
+}
+
+button.ghost {
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+}
+
+button.danger {
+  color: var(--error);
+  background: var(--bg);
+  border-color: var(--error);
+}
+
+button.small {
+  min-height: var(--control-small);
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+button.link {
+  min-height: 24px;
+  padding: 0;
+  font-weight: 500;
+  color: var(--brand);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Touch screens keep :hover after a tap, which would leave a tapped button dark */
+@media (hover: hover) {
+  button:hover:not([aria-disabled="true"]) {
+    background: var(--brand-hover);
+    border-color: var(--brand-hover);
+  }
+
+  button.secondary:hover:not([aria-disabled="true"]) {
+    background: var(--brand-soft);
+    border-color: var(--field-border);
+  }
+
+  button.ghost:hover:not([aria-disabled="true"]) {
+    background: var(--brand-soft);
+    border-color: transparent;
+  }
+
+  button.danger:hover:not([aria-disabled="true"]) {
+    color: var(--on-brand);
+    background: var(--error);
+    border-color: var(--error);
+  }
+
+  button.link:hover:not([aria-disabled="true"]) {
+    background: none;
+    color: var(--brand-hover);
+  }
+}
+
+/* A link that looks like a button: for actions that take you to another page */
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 10px 16px;
+  font-weight: 600;
+  color: var(--on-brand);
+  text-decoration: none;
+  background: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-control);
+}
+
+.button-link.secondary {
+  color: var(--ink);
+  background: var(--bg);
+  border-color: var(--field-border);
+}
+
+@media (hover: hover) {
+  .button-link:hover {
+    background: var(--brand-hover);
+    border-color: var(--brand-hover);
+  }
+
+  .button-link.secondary:hover {
+    background: var(--brand-soft);
+    border-color: var(--field-border);
+  }
+}
+
+/* The same line height as a field's error, so swapping one for the other doesn't move the form */
+.hint {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.hint code {
+  font-size: inherit;
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--field-gap);
+}
+
+/* Two buttons side by side, equal widths; the main one goes on the right */
+.button-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--group-gap);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+
+.page.narrow {
+  width: 100%;
+  max-width: var(--form-width);
+  margin-inline: auto;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.page-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page-head .hint {
+  font-size: 15px;
+}
+
+@media (max-width: 639px) {
+  .page-head .hint {
+    font-size: 14px;
+  }
+
+  /* On a phone the tab bar has the same link */
+  .page-head > .button-link {
+    display: none;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: var(--card-pad);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  /* Tables and toolbars inside lay out by the card's width, not the screen's */
+  container-type: inline-size;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+/* A 44px tap target that takes no more room than the text */
+.card-head a {
+  padding: 10px 0;
+  margin: -10px 0;
+}
+
+.notice {
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  border-radius: var(--radius-inner);
+  overflow-wrap: anywhere;
+}
+
+.notice.info {
+  color: var(--ink);
+  background: var(--brand-soft);
+}
+
+.notice.warn {
+  color: var(--pending);
+  background: var(--pending-soft);
+}
+
+.notice.failure {
+  color: var(--error);
+  background: var(--error-soft);
+}
+
+.secret {
+  display: flex;
+  align-items: center;
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  background: var(--fill);
+  border-radius: var(--radius-control);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips button {
+  min-height: var(--control-small);
+  padding: 4px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--bg);
+  border-color: var(--line);
+  border-radius: 999px;
+}
+
+.chips button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
+@media (hover: hover) {
+  .chips button:hover:not([aria-pressed="true"]) {
+    background: var(--fill);
+    border-color: var(--line);
+  }
+
+  .chips button[aria-pressed="true"]:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+  }
+}
+
+/* Tables are tables in a wide card; in a card under 600px each row becomes a small card, laid out by its page */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.table th {
+  padding: 0 12px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.table td {
+  padding: 14px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@container (max-width: 599px) {
+  .table thead {
+    display: none;
+  }
+
+  .table tbody {
+    display: block;
+  }
+
+  .table tr {
+    display: grid;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+}
+
+@container (min-width: 600px) {
+  /* Rows with a button and rows without stay one height */
+  .table:has(tbody button) td {
+    height: calc(var(--control-small) + 28px);
+  }
+}
+
+.empty {
+  padding: 32px 16px;
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--muted);
+}
+
+/* A link split over two lines reads like two links */
+.empty a {
+  white-space: nowrap;
+}
+
+.load-error {
+  display: grid;
+  justify-items: center;
+  gap: var(--group-gap);
+}
+
+.skeleton {
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--line-soft) 0%, #f7f8fb 50%, var(--line-soft) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

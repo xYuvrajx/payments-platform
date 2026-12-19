@@ -1,0 +1,253 @@
+.shell {
+  min-height: 100vh;
+  /* A page's full-width band can paint past the screen's edges without making it scroll sideways */
+  overflow-x: clip;
+}
+
+/* For keyboard users: hidden until it has focus, then it jumps past the navigation */
+.skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  padding: 10px 14px;
+  color: var(--on-brand);
+  background: var(--brand);
+  border-radius: 10px;
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.brand {
+  display: inline-flex;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.sidebar {
+  display: none;
+}
+
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Same width and side padding as <main>, so the logo and Log out line up with the page */
+.topBarRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 760px;
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* Two classes, to beat button.small; the negative margin lines the text up with the page edge */
+.topBarRow .topLogout {
+  min-height: 44px;
+  margin-right: -12px;
+  border: 0;
+}
+
+.blueTopBar {
+  background: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
+.blueTopBar .brand,
+.blueTopBar .topLogout {
+  color: var(--on-brand);
+}
+
+/* The usual blue focus ring wouldn't show on blue */
+.blueTopBar :focus-visible {
+  outline-color: var(--on-brand);
+}
+
+@media (hover: hover) {
+  .blueTopBar .topLogout:hover:not([aria-disabled="true"]) {
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* The page's blue header starts right under the blue top bar, with no white gap between */
+@media (max-width: 959px) {
+  .blueTopBar + .main {
+    padding-top: 0;
+  }
+}
+
+.main {
+  max-width: 760px;
+  margin: 0 auto;
+  /* Room under the content for the tab bar */
+  padding: 20px 16px 96px;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.tabBar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: 6px 2px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tab svg {
+  box-sizing: content-box;
+  padding: 4px 16px;
+  border-radius: 999px;
+}
+
+.tab[aria-current="page"] {
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.tab[aria-current="page"] svg {
+  background: var(--brand-soft);
+}
+
+@media (min-width: 640px) {
+  .topBarRow {
+    padding: 0 32px;
+  }
+
+  .main {
+    padding: 32px 32px 104px;
+  }
+
+  .tabBar {
+    grid-auto-columns: minmax(0, 160px);
+    justify-content: center;
+  }
+}
+
+@media (min-width: 960px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    height: 100vh;
+    padding: 32px 16px 24px;
+    background: var(--bg);
+    border-right: 1px solid var(--line);
+  }
+
+  .sidebar .brand {
+    padding: 0 8px;
+  }
+
+  .topBar,
+  .tabBar {
+    display: none;
+  }
+
+  .main {
+    width: 100%;
+    max-width: 1120px;
+    padding: 32px 48px 64px;
+  }
+}
+
+.sideNav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sideLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.sideLink[aria-current="page"] {
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+@media (hover: hover) {
+  .sideLink:hover:not([aria-current="page"]) {
+    background: var(--fill);
+  }
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.account p {
+  padding: 0 12px;
+}
+
+.accountName {
+  font-weight: 600;
+}
+
+.logout {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  font-weight: 500;
+  border: 0;
+}
+
+@media (hover: hover) {
+  .account .logout:hover:not([aria-disabled="true"]) {
+    background: var(--fill);
+  }
+}

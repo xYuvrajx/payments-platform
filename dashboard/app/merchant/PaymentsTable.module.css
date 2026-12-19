@@ -1,0 +1,90 @@
+/* The order column takes the spare width; the rest sit tight on the right */
+.orderHead {
+  width: 100%;
+}
+
+.order {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.order :global(.hint),
+.amount :global(.hint) {
+  display: block;
+  font-weight: 400;
+}
+
+.amount {
+  font-weight: 600;
+}
+
+/* Room between the right-aligned amount and the badge; on the header too, so "Status" sits over the badges */
+.table .status {
+  padding-left: 24px;
+}
+
+.date {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Copy link, Refund and Copied are all one width */
+.actions button {
+  min-width: 88px;
+}
+
+.actions button + button {
+  margin-left: 8px;
+}
+
+/* In a mid-size card the buttons leave little room, so the date takes two lines and the order number keeps its width */
+@container (min-width: 600px) and (max-width: 699px) {
+  .table:has(.actions) .date {
+    white-space: normal;
+  }
+}
+
+/* In a narrow card: order and customer on the left; amount, status, then the button on the right */
+@container (max-width: 599px) {
+  .table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "order amount"
+      "order status"
+      "date actions";
+    align-items: start;
+  }
+
+  .order {
+    grid-area: order;
+  }
+
+  .amount {
+    grid-area: amount;
+    justify-self: end;
+    text-align: right;
+  }
+
+  .table .status {
+    grid-area: status;
+    justify-self: end;
+    padding-left: 0;
+  }
+
+  .date {
+    grid-area: date;
+    align-self: center;
+    font-size: 13px;
+  }
+
+  .actions {
+    grid-area: actions;
+    justify-self: end;
+  }
+}

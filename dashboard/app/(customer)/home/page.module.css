@@ -1,0 +1,175 @@
+/* One column on phones and tablets: the blue header, the shortcuts, then what's waiting */
+.top {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.hero {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--card-pad);
+  color: var(--on-brand);
+  background: var(--brand);
+  border-radius: var(--radius-card);
+}
+
+/* Below 960px the header runs on from the blue top bar to both edges of the screen,
+   while its text stays in line with the page. The shell trims the blue at the screen's edges */
+@media (max-width: 959px) {
+  .hero {
+    position: relative;
+    padding: 8px 0 24px;
+    background: none;
+    border-radius: 0;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 -100vmax;
+    z-index: -1;
+    background: var(--brand);
+  }
+}
+
+.greeting,
+.balanceLabel {
+  font-size: 13px;
+  color: var(--on-brand-muted);
+}
+
+.name {
+  font-size: 21px;
+}
+
+/* Smaller in a narrow header or for a long balance, instead of breaking inside the number */
+.amount {
+  font-size: min(36px, 14cqi);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+
+.long {
+  font-size: min(32px, 11cqi);
+}
+
+/* When the header is taller than it needs, the extra goes above this row */
+.upi {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  color: var(--brand);
+  background: var(--bg);
+  border-color: var(--bg);
+}
+
+@media (hover: hover) {
+  .copy:hover:not([aria-disabled="true"]) {
+    background: var(--brand-soft);
+    border-color: var(--brand-soft);
+  }
+}
+
+/* The usual blue focus ring wouldn't show on blue */
+.copy:focus-visible {
+  outline-color: var(--bg);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--group-gap);
+}
+
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--brand-soft);
+  border-radius: var(--radius-inner);
+}
+
+.action svg {
+  color: var(--brand);
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: var(--line);
+  }
+}
+
+/* With the sidebar: the header and its shortcuts on the left, what's waiting beside them.
+   The header takes any extra height, so the shortcuts stay their own size */
+@media (min-width: 960px) {
+  .top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr auto;
+  }
+
+  .requests {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+
+/* Rows have padding of their own, so they sit closer to the title than a notice does */
+.requests {
+  gap: 8px;
+}
+
+.requestsError {
+  margin-top: 8px;
+}
+
+.requestsTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nothingWaiting {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.nothingWaiting p:first-child {
+  font-weight: 500;
+}
+
+.requestSkeleton {
+  flex: 1;
+  min-height: 128px;
+}
+
+.listSkeleton {
+  height: 360px;
+}

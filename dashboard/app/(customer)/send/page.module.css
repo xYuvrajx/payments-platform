@@ -1,0 +1,109 @@
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recentTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--group-gap);
+}
+
+.person {
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 12px;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--ink);
+  background: var(--bg);
+  border-color: var(--line);
+  border-radius: var(--radius-inner);
+}
+
+@media (hover: hover) {
+  .person:hover:not([aria-disabled="true"]) {
+    background: var(--brand-soft);
+    border-color: var(--line);
+  }
+}
+
+.match {
+  width: 100%;
+  border-color: var(--brand);
+}
+
+@media (hover: hover) {
+  .match:hover:not([aria-disabled="true"]) {
+    border-color: var(--brand);
+  }
+}
+
+.pick {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+/* The hint or error under the box sits outside the label, so it needs the label's 14px to match the other fields */
+.lookup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.payee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-inner);
+}
+
+.personCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 50%;
+}
+
+.personText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.name {
+  font-weight: 600;
+}

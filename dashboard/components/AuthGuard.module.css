@@ -1,0 +1,9 @@
+/* Shown when the first /me call fails, e.g. while payments-server is down */
+.failed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: 20px;
+}

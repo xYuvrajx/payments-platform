@@ -1,0 +1,147 @@
+.money {
+  width: 140px;
+}
+
+.table .day th {
+  padding: 20px 0 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+@container (min-width: 600px) {
+  .table tbody:first-of-type .day th {
+    padding-top: 12px;
+  }
+}
+
+.dayBalance {
+  display: none;
+}
+
+/* Flex on a wrapper, not the cell: a flex cell stops being a table cell, and its border breaks off from the row's */
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.iconIn,
+.iconOut {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.iconIn {
+  color: var(--in);
+  background: var(--in-soft);
+}
+
+.iconOut {
+  color: var(--muted);
+  background: var(--out-soft);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Each part stays whole ("11:52 am", "Order #BD-2207"), so a narrow screen wraps between parts */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.8em;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Each part brings its own dot; a part that starts a line pushes its dot past the left edge, where it's clipped */
+.meta span {
+  margin-left: -0.8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta span::before {
+  content: "·";
+  display: inline-block;
+  width: 0.8em;
+  text-align: center;
+}
+
+.balance {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.amount,
+.amountIn {
+  font-weight: 600;
+}
+
+.amountIn {
+  color: var(--in);
+}
+
+/* In a narrow card: the amount sits beside the details, and each day's header carries the balance instead of every row */
+@container (max-width: 599px) {
+  .table .day {
+    padding: 16px 0 6px;
+    border-bottom-color: var(--line);
+  }
+
+  .table tbody:first-of-type .day {
+    padding-top: 4px;
+  }
+
+  .table .day th {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+  }
+
+  .dayBalance {
+    display: inline;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "details amount";
+    /* As tall as a row in the wide table */
+    padding: 14px 0;
+  }
+
+  .details {
+    grid-area: details;
+  }
+
+  .amount,
+  .amountIn {
+    grid-area: amount;
+    justify-self: end;
+  }
+
+  .balance {
+    display: none;
+  }
+}

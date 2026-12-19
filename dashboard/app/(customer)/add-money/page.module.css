@@ -1,0 +1,41 @@
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--group-gap);
+}
+
+.chips button {
+  font-weight: 500;
+}
+
+.chips button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
+@media (hover: hover) {
+  /* Stays marked under the pointer: the global hover would grey the border */
+  .chips button[aria-pressed="true"]:hover:not([aria-disabled="true"]) {
+    border-color: var(--brand);
+  }
+}
+
+.preview {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  font-size: 15px;
+  background: var(--fill);
+  border-radius: var(--radius-control);
+}
+
+.preview p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.preview p:first-child {
+  color: var(--muted);
+}

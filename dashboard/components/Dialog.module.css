@@ -1,0 +1,48 @@
+.dialog {
+  width: calc(100% - 32px);
+  max-width: 440px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--bg);
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 64px rgba(20, 26, 42, 0.25);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.dialog::backdrop {
+  background: rgba(20, 26, 42, 0.45);
+}
+
+/* Padding on the content, not the dialog: a click on the dialog element itself can then only be on the backdrop */
+.body {
+  padding: 24px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* On a phone the dialog rises from the bottom, within reach of a thumb */
+@media (max-width: 639px) {
+  .dialog {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  .body {
+    padding: 20px 16px;
+  }
+}

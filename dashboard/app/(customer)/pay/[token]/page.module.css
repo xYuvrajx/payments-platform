@@ -1,0 +1,149 @@
+/* A checkout: one centred card in three groups, the same on a phone and a laptop */
+.checkout {
+  gap: 24px;
+  width: 100%;
+  max-width: 460px;
+  margin-inline: auto;
+}
+
+@media (min-width: 640px) {
+  .checkout {
+    padding: 24px;
+  }
+}
+
+/* Nearer the middle of tall screens; on short ones like a 650px laptop it stays at the top */
+@media (min-width: 960px) {
+  .checkout {
+    margin-top: max(0px, calc(50vh - 340px));
+  }
+}
+
+.merchant {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 20px;
+  text-align: center;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 14px;
+}
+
+.merchantName {
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.kind {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.amount {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+
+.order {
+  font-size: 15px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  margin-top: 8px;
+}
+
+.actions,
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.actions {
+  gap: 12px;
+}
+
+.form {
+  gap: 20px;
+}
+
+.pin {
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.decline {
+  align-self: center;
+  min-height: 44px;
+  padding: 10px 20px;
+}
+
+.note,
+.centred {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.note {
+  font-size: 14px;
+}
+
+.unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  text-align: center;
+}
+
+.unavailableIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  background: var(--out-soft);
+  border-radius: 50%;
+}
+
+.skeletonWho {
+  align-self: center;
+  width: 160px;
+  height: 118px;
+}
+
+.skeletonAmount {
+  align-self: center;
+  width: 220px;
+  height: 135px;
+}
+
+.skeletonPay {
+  height: 197px;
+}
