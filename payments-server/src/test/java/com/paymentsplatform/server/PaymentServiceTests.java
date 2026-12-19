@@ -92,6 +92,7 @@ class PaymentServiceTests {
         assertThat(entries).extracting(PassbookEntry::balanceAfter).containsExactly(92_000L, 90_000L, 100_000L);
         String shop = "shop" + userId + "@pay";
         assertThat(entries).extracting(PassbookEntry::counterpartyUpiId).containsExactly(shop, shop, null);
+        assertThat(entries).extracting(PassbookEntry::orderRef).containsExactly("order", "order", null);
         assertThat(ledger.findPassbook(customerWallet, 1)).containsExactly(entries.getFirst());
     }
 

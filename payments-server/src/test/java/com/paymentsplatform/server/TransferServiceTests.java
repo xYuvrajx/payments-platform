@@ -8,6 +8,7 @@ import com.paymentsplatform.server.ledger.Posting;
 import com.paymentsplatform.server.ledger.TransactionType;
 import com.paymentsplatform.server.merchant.MerchantRepository;
 import com.paymentsplatform.server.transfer.TransferDto.AddMoneyRequest;
+import com.paymentsplatform.server.transfer.TransferDto.RecipientResponse;
 import com.paymentsplatform.server.transfer.TransferDto.SendMoneyRequest;
 import com.paymentsplatform.server.transfer.TransferDto.TransferResponse;
 import com.paymentsplatform.server.transfer.TransferService;
@@ -66,6 +67,23 @@ class TransferServiceTests {
         assertThat(error.getStatusCode().value()).isEqualTo(400);
         assertWallet(alice, 500, 0);
         assertThat(accounts.findByMerchantId(merchantId).orElseThrow().balancePaise()).isZero();
+    }
+
+    @Test
+    void recipientLookupFollowsTheSendRules() {
+        String shop = "shop" + alice.userId();
+        Long ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
+        accounts.createForMerchant(merchants.create(ownerId, shop, "unused"), shop + "@pay");
+
+        RecipientResponse found = transfers.findRecipient(alice.userId(), " " + bob.upiId().toUpperCase() + " ");
+        var unknown = assertThrows(ResponseStatusException.class, () -> transfers.findRecipient(alice.userId(), "missing" + alice.userId() + "@pay"));
+        var self = assertThrows(ResponseStatusException.class, () -> transfers.findRecipient(alice.userId(), alice.upiId()));
+        var business = assertThrows(ResponseStatusException.class, () -> transfers.findRecipient(alice.userId(), shop + "@pay"));
+
+        assertThat(found).isEqualTo(new RecipientResponse(bob.upiId(), users.findById(bob.userId()).orElseThrow().name()));
+        assertThat(unknown.getStatusCode().value()).isEqualTo(404);
+        assertThat(self.getStatusCode().value()).isEqualTo(400);
+        assertThat(business.getStatusCode().value()).isEqualTo(400);
     }
 
     @Test

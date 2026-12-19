@@ -46,8 +46,9 @@ public class PaymentRequestRepository {
         return jdbc.sql(SELECT + " WHERE pr.merchant_id = ? ORDER BY pr.id DESC").param(merchantId).query(PaymentRequest.class).list();
     }
 
+    // Soonest to expire first: those are the ones the customer has to act on
     public List<PaymentRequest> findPendingForCustomer(Long customerAccountId) {
-        return jdbc.sql(SELECT + " WHERE pr.customer_account_id = ? AND pr.status = 'PENDING' AND pr.expires_at > now() ORDER BY pr.id DESC")
+        return jdbc.sql(SELECT + " WHERE pr.customer_account_id = ? AND pr.status = 'PENDING' AND pr.expires_at > now() ORDER BY pr.expires_at, pr.id")
                 .param(customerAccountId)
                 .query(PaymentRequest.class)
                 .list();

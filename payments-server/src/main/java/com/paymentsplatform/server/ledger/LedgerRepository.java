@@ -31,7 +31,7 @@ public class LedgerRepository {
     public List<PassbookEntry> findPassbook(Long accountId, int limit) {
         return jdbc.sql("""
                         SELECT e.id, e.transaction_id, t.type, e.amount_paise, e.balance_after, e.created_at,
-                               other.upi_id AS counterparty_upi_id, COALESCE(m.name, u.name) AS counterparty_name
+                               other.upi_id AS counterparty_upi_id, COALESCE(m.name, u.name) AS counterparty_name, pr.order_ref
                           FROM ledger_entries e
                           JOIN transactions t ON t.id = e.transaction_id
                           LEFT JOIN LATERAL (SELECT a.upi_id, a.user_id, a.merchant_id
@@ -43,6 +43,8 @@ public class LedgerRepository {
                                               LIMIT 1) other ON true
                           LEFT JOIN merchants m ON m.id = other.merchant_id
                           LEFT JOIN users u ON u.id = other.user_id
+                          -- A refund points back at the payment it refunds, and shows that payment's order
+                          LEFT JOIN payment_requests pr ON pr.transaction_id = COALESCE(t.original_transaction_id, t.id)
                          WHERE e.account_id = ?
                          ORDER BY e.id DESC
                          LIMIT ?

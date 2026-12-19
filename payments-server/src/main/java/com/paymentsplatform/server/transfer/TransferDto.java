@@ -28,4 +28,6 @@ public final class TransferDto {
     public record AddMoneyResponse(Long transactionId, long amountPaise) { }
 
     public record TransferResponse(Long transactionId, String toUpiId, long amountPaise) { }
+
+    public record RecipientResponse(String upiId, String name) { }
 }

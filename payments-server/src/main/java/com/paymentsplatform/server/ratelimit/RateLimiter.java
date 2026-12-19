@@ -29,6 +29,11 @@ public class RateLimiter {
         take("login:" + email, 5, 5.0 / 60);
     }
 
+    // Each lookup shows someone's name, so 30 a minute keeps anyone from collecting names by trying UPI IDs
+    public void checkRecipientLookup(Long userId) {
+        take("recipient-lookup:" + userId, 30, 0.5);
+    }
+
     // If Redis is down, the request goes through: losing rate limits for a while is better than stopping payments
     private void take(String key, int capacity, double refillPerSecond) {
         Long waitSeconds;
