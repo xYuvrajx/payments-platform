@@ -2,6 +2,8 @@ package com.paymentsplatform.server.config;
 
 import com.paymentsplatform.server.merchant.ApiKeyFilter;
 import com.paymentsplatform.server.merchant.ApiKeyService;
+import com.paymentsplatform.server.ratelimit.RateLimitFilter;
+import com.paymentsplatform.server.ratelimit.RateLimiter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -34,12 +36,13 @@ public class SecurityConfig {
 
     @Bean
     @Order(1)
-    SecurityFilterChain merchantServerFilterChain(HttpSecurity http, ApiKeyService apiKeyService, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
+    SecurityFilterChain merchantServerFilterChain(HttpSecurity http, ApiKeyService apiKeyService, RateLimiter rateLimiter, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
         http.securityMatcher("/v1/**");
         http.csrf(AbstractHttpConfigurer::disable);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.authorizeHttpRequests(rules -> rules.anyRequest().authenticated());
         http.addFilterBefore(new ApiKeyFilter(apiKeyService), AnonymousAuthenticationFilter.class);
+        http.addFilterAfter(new RateLimitFilter(rateLimiter, exceptionResolver), ApiKeyFilter.class);
         http.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized(exceptionResolver, "Missing, invalid or revoked API key")));
         return http.build();
     }
@@ -49,7 +52,9 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        http.authorizeHttpRequests(rules -> rules.requestMatchers("/api/auth/**").permitAll().anyRequest().authenticated());
+        http.authorizeHttpRequests(rules -> rules
+                .requestMatchers("/api/auth/**").permitAll()
+                .anyRequest().authenticated());
         http.oauth2ResourceServer(server -> {
             server.jwt(Customizer.withDefaults());
             server.authenticationEntryPoint(unauthorized(exceptionResolver, "Missing, invalid or expired login token"));

@@ -85,7 +85,7 @@ li{margin-bottom:6px}
 
 <header class="band">
 <div class="in">
-<p class="note"><i>Steps 1–6 done</i>Setup, sign-up and login, wallets, merchant API keys, the ledger with transfers and idempotency keys, payment requests with the 2% fee, refunds and expiry, their core tests, and signed webhooks through the outbox and Kafka. Step 7, rate limits and metrics, is next.</p>
+<p class="note"><i>Steps 1–7 done</i>The payments server includes sign-up and login, wallets, API keys, the ledger with transfers and idempotency keys, payment requests with the 2% fee, refunds and expiry, signed webhooks through the outbox and Kafka, Redis rate limits and core tests. The dashboard is next.</p>
 <h1>Payments platform</h1>
 <p class="lead">A UPI-style payments platform in Java and Spring Boot. Customers sign up, get an ID like <code>yuvraj@pay</code>, add money and pay each other. Merchants request payments, refund them in full or in part, and get a signed webhook for every event. The platform keeps a simulated fee on each payment. Built over three days, Friday to Sunday, and live on Monday morning.</p>
 
@@ -209,7 +209,7 @@ li{margin-bottom:6px}
 <table class="stack">
 <thead><tr><th>Area</th><th>Choice</th><th>Why</th></tr></thead>
 <tbody>
-<tr><td>Language</td><td>Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, JDBC, Kafka, Data Redis, Actuator)</td><td>Same versions as feature-flags</td></tr>
+<tr><td>Language</td><td>Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, JDBC, Kafka, Data Redis)</td><td>Same versions as feature-flags</td></tr>
 <tr><td>Database</td><td>PostgreSQL 18, Flyway</td><td>Flyway owns the schema; with no JPA, nothing else touches it</td></tr>
 <tr><td>Data access</td><td>Plain SQL with <code>JdbcClient</code> <span class="tag prop">Proposed</span></td><td>Every lock and conditional update is visible in the code. feature-flags already shows JPA</td></tr>
 <tr><td>Money</td><td>Whole paise in a <code>long</code></td><td>No rounding errors; ₹499.00 is <code>49900</code></td></tr>
@@ -217,9 +217,7 @@ li{margin-bottom:6px}
 <tr><td>Rate limits</td><td>Redis token bucket in a Lua script</td><td>Shared by every app instance, and atomic</td></tr>
 <tr><td>Login</td><td>JWT for people; SHA-256-hashed API keys for merchant servers; bcrypt PIN</td><td>Two security filter chains, as in feature-flags</td></tr>
 <tr><td>Errors</td><td>ProblemDetail from a <code>GlobalExceptionHandler</code></td><td>Same as feature-flags</td></tr>
-<tr><td>API docs</td><td>springdoc-openapi (Swagger UI)</td><td>Browsable, testable API</td></tr>
 <tr><td>Dashboard</td><td>Next.js 16, TypeScript, plain CSS</td><td>Same as feature-flags' dashboard</td></tr>
-<tr><td>Metrics</td><td>Actuator + Micrometer</td><td>Payment counts and webhook retries for the demo</td></tr>
 <tr><td>Tests</td><td>Core only, with Testcontainers: ledger, transfers, idempotency, payment-request flow</td><td>The parts that can lose money</td></tr>
 <tr><td>Containers</td><td>Docker Compose for PostgreSQL, Kafka and Redis; one <code>.env</code> for Compose and Spring</td><td>Same as feature-flags</td></tr>
 </tbody>
@@ -234,7 +232,7 @@ li{margin-bottom:6px}
 <div class="code"><button type="button" data-copy="tree">Copy</button>
 <pre id="tree">payments-platform/
 ├── pom.xml                      parent: modules, shared versions
-├── compose.yaml                 PostgreSQL, Kafka, Redis (named containers and volumes)
+├── compose.yaml                 PostgreSQL, Kafka and temporary Redis storage
 ├── Dockerfile                   builds payments-server's image
 ├── .env / .env.example          settings and secrets (git-ignored) / same keys, no values
 ├── DECISIONS.md                 why each choice was made
@@ -513,6 +511,7 @@ INSERT INTO outbox_events (type, payload) VALUES ('payment.approved', :json);</p
 <div class="cols">
 <div>
 <h3>Plan A: Oracle A1, Mumbai</h3>
+<p>For deployment, omit the local Redis port mapping. Set <code>SPRING_DATA_REDIS_HOST=redis</code> and <code>SPRING_DATA_REDIS_PORT=6379</code> on the server container in the same Compose network. Redis keeps counters in memory and resets them on restart.</p>
 <p>2 OCPU / 12 GB (or 1 / 6). Docker Compose runs PostgreSQL, Kafka, Redis, the server and the dashboard, with Caddy in front for HTTPS: the same setup as your Mac.</p>
 <p class="mut">A watcher on the Angel One VM checks every 15 s, creates the VM the moment Mumbai has room, and messages you on Telegram.</p>
 </div>
@@ -572,7 +571,7 @@ const plan=[
 [1,1,'Tests: 1,000 parallel transfers keep the total; a repeated request never charges twice',1],
 [1,2,'Payment requests: create with an API key, approve with the PIN (2% fee), decline, expiry job, full and partial refunds as REFUND transactions, approve-vs-expire test',1],
 [2,1,'Outbox and relay, Kafka, webhook sender with HMAC, retries, DEAD and replay',1],
-[2,1,'Redis rate limiting, Actuator metrics, Swagger UI'],
+[2,1,'Redis rate limiting',1],
 [3,1,'Dashboard: customer area (sign up, balance, add money, send, approve, passbook)'],
 [3,2,'Dashboard: merchant area (keys, payment links, payments, refunds, webhook log)'],
 [4,1,'Demo script and load numbers; demo shop if kept; README, DECISIONS.md, demo GIF'],

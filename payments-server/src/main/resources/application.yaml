@@ -18,6 +18,13 @@ spring:
       properties:
         # send() waits at most 5 s for Kafka, so a relay run stays short while Kafka is down
         "[max.block.ms]": 5000
+  data:
+    redis:
+      host: localhost
+      port: ${REDIS_PORT}
+      # if Redis is down the rate limiter lets requests through, so it mustn't wait long to find out
+      timeout: 500ms
+      connect-timeout: 500ms
   jackson:
     deserialization:
       fail-on-unknown-properties: true

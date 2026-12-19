@@ -65,8 +65,12 @@ public class WebhookSender {
             String error = String.valueOf(ex.getMessage());
             if (error.length() > 500) error = error.substring(0, 500);
 
-            if (attempts > RETRY_DELAYS.size()) deliveries.markDead(delivery.id(), attempts, error);
-            else deliveries.scheduleRetry(delivery.id(), attempts, error, RETRY_DELAYS.get(attempts - 1));
+            if (attempts > RETRY_DELAYS.size()) {
+                deliveries.markDead(delivery.id(), attempts, error);
+                return;
+            }
+
+            deliveries.scheduleRetry(delivery.id(), attempts, error, RETRY_DELAYS.get(attempts - 1));
         }
     }
 

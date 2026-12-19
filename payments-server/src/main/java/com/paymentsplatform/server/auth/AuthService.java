@@ -9,6 +9,7 @@ import com.paymentsplatform.server.auth.AuthDto.MerchantSignupRequest;
 import com.paymentsplatform.server.auth.User.Role;
 import com.paymentsplatform.server.merchant.Merchant;
 import com.paymentsplatform.server.merchant.MerchantRepository;
+import com.paymentsplatform.server.ratelimit.RateLimiter;
 import com.paymentsplatform.server.webhook.WebhookService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,13 +28,15 @@ public class AuthService {
     private final AccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RateLimiter rateLimiter;
 
-    public AuthService(UserRepository users, MerchantRepository merchants, AccountRepository accounts, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository users, MerchantRepository merchants, AccountRepository accounts, PasswordEncoder passwordEncoder, JwtService jwtService, RateLimiter rateLimiter) {
         this.users = users;
         this.merchants = merchants;
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.rateLimiter = rateLimiter;
     }
 
     @Transactional
@@ -62,6 +65,8 @@ public class AuthService {
     // Same answer for "no such email" and "wrong password", so nobody can probe which emails exist
     public String login(LoginRequest request) {
         String email = request.email().toLowerCase();
+        // 5 tries a minute per email slows down password guessing
+        rateLimiter.checkLogin(email);
         Optional<User> found = users.findByEmail(email);
 
         boolean validLogin = found.isPresent() && !tooLongForBcrypt(request.password()) && passwordEncoder.matches(request.password(), found.get().passwordHash());

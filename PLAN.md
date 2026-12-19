@@ -28,13 +28,13 @@
 - Test files for the core: parallel transfers keep the total unchanged, a duplicate request doesn't double-charge, approve-vs-expire race.
 
 ## Day 2
-- Kafka relay and webhook delivery with retries; Redis rate limiting; metrics (Actuator).
+- Kafka relay and webhook delivery with retries; Redis rate limiting.
 - Demo script (1,000 parallel transfers) and load-test numbers for the resume.
 - README, DECISIONS.md, demo GIF, deploy; walk through the core code until you can explain it.
 
 ## For you to decide
 - Project name and UPI ID ending (`payments-platform`, `@pay`)?
-- A small dashboard UI for the demo GIF, or API + Swagger only?
+- Which dashboard flows should the demo GIF show?
 - Deploy it (free tiers make Kafka hard), or run it locally with Docker for the demo?
 - Anything to add or drop?
 

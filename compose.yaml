@@ -37,6 +37,9 @@ services:
     container_name: payments-platform-dev-redis
     ports:
       - "${REDIS_PORT}:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs:
+      - /data
 
 volumes:
   payments-platform-dev-postgres-data:
