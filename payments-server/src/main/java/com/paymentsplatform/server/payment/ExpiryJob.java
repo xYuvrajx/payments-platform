@@ -6,14 +6,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class ExpiryJob {
 
-    private final PaymentRequestRepository payments;
+    private final PaymentService paymentService;
 
-    public ExpiryJob(PaymentRequestRepository payments) {
-        this.payments = payments;
+    public ExpiryJob(PaymentService paymentService) {
+        this.paymentService = paymentService;
     }
 
     @Scheduled(fixedDelay = 10_000)
     void expireOverdue() {
-        payments.expireOverdue();
+        paymentService.expireOverdue();
     }
 }

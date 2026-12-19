@@ -49,5 +49,7 @@ public final class PaymentDto {
     ) {
     }
 
+    public record PaymentEventData(Long paymentRequestId, String orderRef, long amountPaise, long refundedPaise, Status status) { }
+
     public record RefundResponse(Long paymentRequestId, Long transactionId, long amountPaise, long refundedPaise, Status status) { }
 }

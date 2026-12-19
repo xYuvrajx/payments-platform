@@ -1,4 +1,4 @@
-package com.paymentsplatform.server.auth;
+package com.paymentsplatform.server.config;
 
 import com.paymentsplatform.server.merchant.ApiKeyFilter;
 import com.paymentsplatform.server.merchant.ApiKeyService;

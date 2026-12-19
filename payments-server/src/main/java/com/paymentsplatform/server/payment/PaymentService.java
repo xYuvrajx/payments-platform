@@ -9,7 +9,9 @@ import com.paymentsplatform.server.ledger.Posting;
 import com.paymentsplatform.server.ledger.TransactionType;
 import com.paymentsplatform.server.merchant.Merchant;
 import com.paymentsplatform.server.merchant.MerchantRepository;
+import com.paymentsplatform.server.outbox.OutboxWriter;
 import com.paymentsplatform.server.payment.PaymentDto.CreatePaymentRequest;
+import com.paymentsplatform.server.payment.PaymentDto.PaymentEventData;
 import com.paymentsplatform.server.payment.PaymentDto.PaymentRequestResponse;
 import com.paymentsplatform.server.payment.PaymentDto.RefundResponse;
 import com.paymentsplatform.server.payment.PaymentRequest.Status;
@@ -33,13 +35,15 @@ public class PaymentService {
     private final MerchantRepository merchants;
     private final LedgerService ledger;
     private final IdempotencyService idempotency;
+    private final OutboxWriter outbox;
 
-    public PaymentService(PaymentRequestRepository payments, AccountRepository accounts, MerchantRepository merchants, LedgerService ledger, IdempotencyService idempotency) {
+    public PaymentService(PaymentRequestRepository payments, AccountRepository accounts, MerchantRepository merchants, LedgerService ledger, IdempotencyService idempotency, OutboxWriter outbox) {
         this.payments = payments;
         this.accounts = accounts;
         this.merchants = merchants;
         this.ledger = ledger;
         this.idempotency = idempotency;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -98,7 +102,10 @@ public class PaymentService {
         Long transactionId = ledger.post(TransactionType.PAYMENT, postings);
         payments.setTransaction(paymentRequestId, transactionId);
 
-        PaymentRequestResponse response = toResponse(payments.findById(paymentRequestId).orElseThrow());
+        PaymentRequest approved = payments.findById(paymentRequestId).orElseThrow();
+        outbox.write(approved.merchantId(), "payment.approved", eventData(approved));
+
+        PaymentRequestResponse response = toResponse(approved);
         idempotency.saveResponse(owner, idempotencyKey, response);
         return response;
     }
@@ -110,7 +117,16 @@ public class PaymentService {
         boolean claimed = payments.claim(paymentRequestId, customer.id(), Status.DECLINED);
         if (!claimed) throw notPending(paymentRequestId, customer.id());
 
-        return toResponse(payments.findById(paymentRequestId).orElseThrow());
+        PaymentRequest declined = payments.findById(paymentRequestId).orElseThrow();
+        outbox.write(declined.merchantId(), "payment.declined", eventData(declined));
+        return toResponse(declined);
+    }
+
+    @Transactional
+    public void expireOverdue() {
+        for (PaymentRequest expired : payments.expireOverdue()) {
+            outbox.write(expired.merchantId(), "payment.expired", eventData(expired));
+        }
     }
 
     // The platform keeps its fee: a refund moves only the refunded amount from the merchant back to the customer
@@ -120,17 +136,17 @@ public class PaymentService {
         Optional<RefundResponse> saved = idempotency.claim(owner, idempotencyKey, "refund:" + paymentRequestId + ":" + amountPaise, RefundResponse.class);
         if (saved.isPresent()) return saved.get();
 
+        boolean added = payments.addRefund(paymentRequestId, merchantId, amountPaise);
         PaymentRequest request = findForMerchant(merchantId, paymentRequestId);
-        boolean added = payments.addRefund(paymentRequestId, amountPaise);
         if (!added && request.status() != Status.APPROVED) throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved payments can be refunded; this one is " + request.status().name().toLowerCase());
         if (!added) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "At most " + (request.amountPaise() - request.refundedPaise()) + " paise can still be refunded");
 
         Long merchantAccountId = accounts.findByMerchantId(merchantId).orElseThrow().id();
         List<Posting> postings = List.of(new Posting(merchantAccountId, -amountPaise), new Posting(request.customerAccountId(), amountPaise));
         Long transactionId = ledger.postRefund(request.transactionId(), postings);
+        outbox.write(merchantId, "payment.refunded", eventData(request));
 
-        PaymentRequest updated = payments.findById(paymentRequestId).orElseThrow();
-        RefundResponse response = new RefundResponse(paymentRequestId, transactionId, amountPaise, updated.refundedPaise(), updated.status());
+        RefundResponse response = new RefundResponse(paymentRequestId, transactionId, amountPaise, request.refundedPaise(), request.status());
         idempotency.saveResponse(owner, idempotencyKey, response);
         return response;
     }
@@ -164,6 +180,10 @@ public class PaymentService {
         boolean expired = request.status() == Status.EXPIRED || (request.status() == Status.PENDING && !request.expiresAt().isAfter(Instant.now()));
         if (expired) return new ResponseStatusException(HttpStatus.CONFLICT, "This payment request has expired");
         return new ResponseStatusException(HttpStatus.CONFLICT, "This payment request is already " + request.status().name().toLowerCase());
+    }
+
+    private PaymentEventData eventData(PaymentRequest request) {
+        return new PaymentEventData(request.id(), request.orderRef(), request.amountPaise(), request.refundedPaise(), request.status());
     }
 
     private PaymentRequestResponse toResponse(PaymentRequest request) {

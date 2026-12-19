@@ -9,6 +9,7 @@ import com.paymentsplatform.server.auth.AuthDto.MerchantSignupRequest;
 import com.paymentsplatform.server.auth.User.Role;
 import com.paymentsplatform.server.merchant.Merchant;
 import com.paymentsplatform.server.merchant.MerchantRepository;
+import com.paymentsplatform.server.webhook.WebhookService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,8 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.Optional;
 
 @Service
@@ -28,7 +27,6 @@ public class AuthService {
     private final AccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final SecureRandom random = new SecureRandom();
 
     public AuthService(UserRepository users, MerchantRepository merchants, AccountRepository accounts, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.users = users;
@@ -55,7 +53,7 @@ public class AuthService {
         if (tooLongForBcrypt(request.password())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long: at most 72 bytes, and letters outside English take 2 to 4 bytes each");
 
         Long userId = users.create(email, passwordEncoder.encode(request.password()), request.name(), Role.MERCHANT, null);
-        Long merchantId = merchants.create(userId, request.businessName(), newWebhookSecret());
+        Long merchantId = merchants.create(userId, request.businessName(), WebhookService.newSecret());
         accounts.createForMerchant(merchantId, request.upiHandle() + "@pay");
 
         return jwtService.createToken(userId);
@@ -84,12 +82,6 @@ public class AuthService {
         Merchant merchant = merchants.findByOwnerUserId(userId).orElseThrow();
         Account account = accounts.findByMerchantId(merchant.id()).orElseThrow();
         return new MeResponse(user.id(), user.email(), user.name(), user.role(), account.upiId(), account.balancePaise(), merchant.name());
-    }
-
-    private String newWebhookSecret() {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        return "whsec_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     // BCrypt can't take more than 72 bytes, and @Size(max = 72) counts characters, not bytes

@@ -13,6 +13,9 @@ import com.paymentsplatform.server.payment.PaymentRequestRepository;
 import com.paymentsplatform.server.payment.PaymentService;
 import com.paymentsplatform.server.transfer.TransferDto.AddMoneyRequest;
 import com.paymentsplatform.server.transfer.TransferService;
+import com.paymentsplatform.server.webhook.DeliveryRepository;
+import com.paymentsplatform.server.webhook.WebhookDelivery;
+import com.paymentsplatform.server.webhook.WebhookService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -40,11 +44,14 @@ class PaymentServiceTests {
     @Autowired TransferService transfers;
     @Autowired UserRepository users;
     @Autowired MerchantRepository merchants;
+    @Autowired DeliveryRepository deliveries;
+    @Autowired WebhookService webhooks;
     @Autowired AccountRepository accounts;
     @Autowired JdbcClient jdbc;
 
     private Long userId;
     private Long merchantId;
+    private Long ownerId;
     private Long customerWallet;
     private Long merchantWallet;
     private Long requestId;
@@ -60,7 +67,7 @@ class PaymentServiceTests {
         transfers.addMoney(userId, "deposit", new AddMoneyRequest(100_000));
 
         String shop = "shop" + userId;
-        Long ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
+        ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
         merchantId = merchants.create(ownerId, shop, "unused");
         accounts.createForMerchant(merchantId, shop + "@pay");
         merchantWallet = accounts.findByMerchantId(merchantId).orElseThrow().id();
@@ -82,7 +89,7 @@ class PaymentServiceTests {
     void approvalAndExpiryHaveOneWinner() throws Exception {
         var results = race(() -> payments.approve(userId, requestId, "approve"), () -> {
             backdate();
-            requests.expireOverdue();
+            payments.expireOverdue();
         });
 
         assertThat(results.getLast()).isEqualTo(200);
@@ -98,8 +105,66 @@ class PaymentServiceTests {
     void overdueRequestCannotBeApprovedEvenBeforeExpiryJobRuns() {
         backdate();
         assertThat(status(() -> payments.approve(userId, requestId, "approve"))).isEqualTo(409);
-        requests.expireOverdue();
+        payments.expireOverdue();
         assertExpired();
+    }
+
+    @Test
+    @Transactional
+    void declineCreatesOneEventAndDuplicateConsumptionCreatesOneDelivery() {
+        payments.decline(userId, requestId);
+        assertThat(eventTypes()).containsExactly("payment.declined");
+        Long eventId = jdbc.sql("SELECT id FROM outbox_events WHERE merchant_id = ?")
+                .param(merchantId).query(Long.class).single();
+
+        deliveries.createIfWebhookSet(eventId, merchantId);
+        assertThat(deliveries.findByMerchantId(merchantId)).isEmpty();
+
+        merchants.setWebhookUrl(merchantId, "https://shop.example/webhook");
+        deliveries.createIfWebhookSet(eventId, merchantId);
+        deliveries.createIfWebhookSet(eventId, merchantId);
+        assertThat(deliveries.findByMerchantId(merchantId)).singleElement()
+                .satisfies(delivery -> {
+                    assertThat(delivery.eventId()).isEqualTo(eventId);
+                    assertThat(delivery.paymentRequestId()).isEqualTo(requestId);
+                    assertThat(delivery.orderRef()).isEqualTo("order");
+                    assertThat(delivery.amountPaise()).isEqualTo(10_000L);
+                });
+    }
+
+    @Test
+    @Transactional
+    void bulkReplayResetsOnlyThisMerchantsDeadDeliveries() {
+        Long otherOwner = users.create("other" + userId + "@example.com", "unused", "Other", Role.MERCHANT, null);
+        Long otherMerchant = merchants.create(otherOwner, "Other", "unused");
+        addDelivery(otherMerchant, "DEAD");
+        addDelivery(merchantId, "PENDING");
+        addDelivery(merchantId, "DELIVERED");
+        var otherDeliveries = deliveries.findByMerchantId(otherMerchant);
+        var unchanged = webhooks.deliveries(ownerId);
+        addDelivery(merchantId, "DEAD");
+        addDelivery(merchantId, "DEAD");
+
+        assertThat(webhooks.replayFailed(ownerId)).isEqualTo(2);
+        assertThat(webhooks.replayFailed(ownerId)).isZero();
+        assertThat(deliveries.findByMerchantId(otherMerchant)).isEqualTo(otherDeliveries);
+        var history = webhooks.deliveries(ownerId);
+        assertThat(history).hasSize(4).containsAll(unchanged);
+        assertThat(history.subList(0, 2)).allSatisfy(delivery -> {
+            assertThat(delivery.status()).isEqualTo(WebhookDelivery.Status.PENDING);
+            assertThat(delivery.attempts()).isZero();
+            assertThat(delivery.lastError()).isNull();
+            assertThat(delivery.nextAttemptAt()).isEqualTo(delivery.createdAt());
+        });
+    }
+
+    private void addDelivery(Long merchant, String status) {
+        Long eventId = jdbc.sql("INSERT INTO outbox_events (merchant_id, type, payload) VALUES (?, 'payment.approved', '{}') RETURNING id")
+                .param(merchant).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO webhook_deliveries (event_id, merchant_id, status, attempts, last_error, next_attempt_at)
+                VALUES (?, ?, ?, 8, 'Timeout', now() + interval '1 hour')
+                """).params(eventId, merchant, status).update();
     }
 
     @Test
@@ -136,6 +201,8 @@ class PaymentServiceTests {
         assertThat(refunds(original)).containsExactlyInAnyOrder(partial, rest.transactionId());
         assertThat(entries(rest.transactionId())).containsExactlyInAnyOrder(new Posting(merchantWallet, -4_000), new Posting(customerWallet, 4_000));
         assertBalances(90_000, 9_600);
+        assertThat(eventTypes()).containsExactly("payment.approved", "payment.approved",
+                "payment.refunded", "payment.refunded");
     }
 
     @Test
@@ -162,6 +229,7 @@ class PaymentServiceTests {
     }
 
     private void assertPaidOnce() {
+        assertThat(eventTypes()).containsExactly("payment.approved");
         PaymentRequest paid = request();
         assertThat(paid.status()).isEqualTo(Status.APPROVED);
         assertThat(paymentIds()).containsExactly(paid.transactionId());
@@ -172,6 +240,7 @@ class PaymentServiceTests {
     }
 
     private void assertExpired() {
+        assertThat(eventTypes()).containsExactly("payment.expired");
         assertThat(request().status()).isEqualTo(Status.EXPIRED);
         assertThat(request().transactionId()).isNull();
         assertThat(paymentIds()).isEmpty();
@@ -181,6 +250,11 @@ class PaymentServiceTests {
     private void assertBalances(long customer, long merchant) {
         assertThat(accounts.findByUserId(userId).orElseThrow().balancePaise()).isEqualTo(customer);
         assertThat(accounts.findByMerchantId(merchantId).orElseThrow().balancePaise()).isEqualTo(merchant);
+    }
+
+    private List<String> eventTypes() {
+        return jdbc.sql("SELECT type FROM outbox_events WHERE merchant_id = ? ORDER BY id")
+                .param(merchantId).query(String.class).list();
     }
 
     private List<Long> paymentIds() {

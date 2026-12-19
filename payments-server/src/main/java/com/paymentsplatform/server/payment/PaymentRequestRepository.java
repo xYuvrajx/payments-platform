@@ -61,20 +61,31 @@ public class PaymentRequestRepository {
         jdbc.sql("UPDATE payment_requests SET transaction_id = ? WHERE id = ?").params(transactionId, id).update();
     }
 
-    public boolean addRefund(Long id, long amountPaise) {
+    public boolean addRefund(Long id, Long merchantId, long amountPaise) {
         int rows = jdbc.sql("""
                         UPDATE payment_requests
                            SET refunded_paise = refunded_paise + :amount,
                                status = CASE WHEN refunded_paise + :amount = amount_paise THEN 'REFUNDED' ELSE status END
-                         WHERE id = :id AND status = 'APPROVED' AND refunded_paise + :amount <= amount_paise
+                         WHERE id = :id AND merchant_id = :merchantId AND status = 'APPROVED' AND refunded_paise + :amount <= amount_paise
                         """)
                 .param("amount", amountPaise)
                 .param("id", id)
+                .param("merchantId", merchantId)
                 .update();
         return rows == 1;
     }
 
-    public int expireOverdue() {
-        return jdbc.sql("UPDATE payment_requests SET status = 'EXPIRED' WHERE status = 'PENDING' AND expires_at <= now()").update();
+    public List<PaymentRequest> expireOverdue() {
+        return jdbc.sql("""
+                        WITH expired AS (
+                            UPDATE payment_requests SET status = 'EXPIRED' WHERE status = 'PENDING' AND expires_at <= now() RETURNING *
+                        )
+                        SELECT expired.*, m.name AS merchant_name, a.upi_id AS customer_upi_id
+                          FROM expired
+                          JOIN merchants m ON m.id = expired.merchant_id
+                          JOIN accounts a ON a.id = expired.customer_account_id
+                        """)
+                .query(PaymentRequest.class)
+                .list();
     }
 }

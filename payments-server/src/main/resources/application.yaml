@@ -10,6 +10,14 @@ spring:
     url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+  kafka:
+    bootstrap-servers: localhost:${KAFKA_PORT}
+    consumer:
+      auto-offset-reset: earliest
+    producer:
+      properties:
+        # send() waits at most 5 s for Kafka, so a relay run stays short while Kafka is down
+        "[max.block.ms]": 5000
   jackson:
     deserialization:
       fail-on-unknown-properties: true
