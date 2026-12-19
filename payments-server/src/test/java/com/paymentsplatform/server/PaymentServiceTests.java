@@ -4,7 +4,10 @@ import com.paymentsplatform.server.account.Account.SystemType;
 import com.paymentsplatform.server.account.AccountRepository;
 import com.paymentsplatform.server.auth.User.Role;
 import com.paymentsplatform.server.auth.UserRepository;
+import com.paymentsplatform.server.ledger.LedgerRepository;
+import com.paymentsplatform.server.ledger.PassbookEntry;
 import com.paymentsplatform.server.ledger.Posting;
+import com.paymentsplatform.server.ledger.TransactionType;
 import com.paymentsplatform.server.merchant.MerchantRepository;
 import com.paymentsplatform.server.payment.PaymentDto.CreatePaymentRequest;
 import com.paymentsplatform.server.payment.PaymentRequest;
@@ -40,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class PaymentServiceTests {
 
     @Autowired PaymentService payments;
+    @Autowired LedgerRepository ledger;
     @Autowired PaymentRequestRepository requests;
     @Autowired TransferService transfers;
     @Autowired UserRepository users;
@@ -74,6 +78,21 @@ class PaymentServiceTests {
 
         requestId = createRequest("order");
         assertThat(request().status()).isEqualTo(Status.PENDING);
+    }
+
+    @Test
+    void passbookShowsWalletBalancesAndMerchantWithoutFeeRows() {
+        payments.approve(userId, requestId, "approve");
+        payments.refund(merchantId, requestId, "partial", 2_000);
+
+        var entries = ledger.findPassbook(customerWallet, 50);
+        assertThat(entries).extracting(PassbookEntry::type)
+                .containsExactly(TransactionType.REFUND, TransactionType.PAYMENT, TransactionType.TOP_UP);
+        assertThat(entries).extracting(PassbookEntry::amountPaise).containsExactly(2_000L, -10_000L, 100_000L);
+        assertThat(entries).extracting(PassbookEntry::balanceAfter).containsExactly(92_000L, 90_000L, 100_000L);
+        String shop = "shop" + userId + "@pay";
+        assertThat(entries).extracting(PassbookEntry::counterpartyUpiId).containsExactly(shop, shop, null);
+        assertThat(ledger.findPassbook(customerWallet, 1)).containsExactly(entries.getFirst());
     }
 
     @Test

@@ -3,6 +3,8 @@ package com.paymentsplatform.server.ledger;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public class LedgerRepository {
 
@@ -23,5 +25,33 @@ public class LedgerRepository {
         jdbc.sql("INSERT INTO ledger_entries (transaction_id, account_id, amount_paise, balance_after) VALUES (?, ?, ?, ?)")
                 .params(transactionId, accountId, amountPaise, balanceAfter)
                 .update();
+    }
+
+    // The counterparty is the other wallet in the same transaction; system accounts (top-up, platform fee) aren't one
+    public List<PassbookEntry> findPassbook(Long accountId, int limit) {
+        return jdbc.sql("""
+                        SELECT e.id, e.transaction_id, t.type, e.amount_paise, e.balance_after, e.created_at,
+                               other.upi_id AS counterparty_upi_id, COALESCE(m.name, u.name) AS counterparty_name
+                        FROM ledger_entries e
+                        JOIN transactions t ON t.id = e.transaction_id
+                        LEFT JOIN LATERAL (
+                            SELECT a.upi_id, a.user_id, a.merchant_id
+                            FROM ledger_entries o
+                            JOIN accounts a ON a.id = o.account_id
+                            WHERE o.transaction_id = e.transaction_id
+                              AND o.account_id <> e.account_id
+                              AND a.system_type IS NULL
+                            ORDER BY o.id
+                            LIMIT 1
+                        ) other ON true
+                        LEFT JOIN merchants m ON m.id = other.merchant_id
+                        LEFT JOIN users u ON u.id = other.user_id
+                        WHERE e.account_id = ?
+                        ORDER BY e.id DESC
+                        LIMIT ?
+                        """)
+                .params(accountId, limit)
+                .query(PassbookEntry.class)
+                .list();
     }
 }

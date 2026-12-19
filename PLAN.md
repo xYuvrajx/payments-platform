@@ -8,7 +8,7 @@
 - Customers sign up, get a UPI-style ID (e.g. `yuvraj@pay`), add money to their wallet, and pay each other.
 - Merchants create payment requests ("pay ₹499 for order #123"); the customer approves with a PIN, declines, or lets it expire.
 - Merchants can refund in full or in part, and get webhooks for every event.
-- A balance and statement (passbook) for every account.
+- Show each account’s balance and transaction history. Read history directly from `ledger_entries` joined to `transactions`. No separate passbook table is needed.
 
 ## How it works
 - Double-entry ledger: every money movement is a debit row plus a credit row that add up to zero, so money is never created or lost.
