@@ -1,0 +1,173 @@
+package com.paymentsplatform.server.payment;
+
+import com.paymentsplatform.server.account.Account;
+import com.paymentsplatform.server.account.Account.SystemType;
+import com.paymentsplatform.server.account.AccountRepository;
+import com.paymentsplatform.server.idempotency.IdempotencyService;
+import com.paymentsplatform.server.ledger.LedgerService;
+import com.paymentsplatform.server.ledger.Posting;
+import com.paymentsplatform.server.ledger.TransactionType;
+import com.paymentsplatform.server.merchant.Merchant;
+import com.paymentsplatform.server.merchant.MerchantRepository;
+import com.paymentsplatform.server.payment.PaymentDto.CreatePaymentRequest;
+import com.paymentsplatform.server.payment.PaymentDto.PaymentRequestResponse;
+import com.paymentsplatform.server.payment.PaymentDto.RefundResponse;
+import com.paymentsplatform.server.payment.PaymentRequest.Status;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class PaymentService {
+
+    // 2% in basis points; the fee is rounded half-up to whole paise
+    private static final long FEE_BASIS_POINTS = 200;
+
+    private final PaymentRequestRepository payments;
+    private final AccountRepository accounts;
+    private final MerchantRepository merchants;
+    private final LedgerService ledger;
+    private final IdempotencyService idempotency;
+
+    public PaymentService(PaymentRequestRepository payments, AccountRepository accounts, MerchantRepository merchants, LedgerService ledger, IdempotencyService idempotency) {
+        this.payments = payments;
+        this.accounts = accounts;
+        this.merchants = merchants;
+        this.ledger = ledger;
+        this.idempotency = idempotency;
+    }
+
+    @Transactional
+    public PaymentRequestResponse create(Long merchantId, String idempotencyKey, CreatePaymentRequest request) {
+        String owner = "merchant:" + merchantId;
+        String fingerprint = "create:" + request.customerUpiId() + ":" + request.amountPaise() + ":" + request.orderRef() + ":" + request.expiresInMinutes();
+        Optional<PaymentRequestResponse> saved = idempotency.claim(owner, idempotencyKey, fingerprint, PaymentRequestResponse.class);
+        if (saved.isPresent()) return saved.get();
+
+        Account customer = accounts.findWalletByUpiId(request.customerUpiId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No wallet has the UPI ID " + request.customerUpiId()));
+        if (customer.userId() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment requests can only go to customers");
+
+        Long id = payments.create(merchantId, customer.id(), request.orderRef(), request.amountPaise(), request.expiresInMinutes());
+
+        PaymentRequestResponse response = toResponse(payments.findById(id).orElseThrow());
+        idempotency.saveResponse(owner, idempotencyKey, response);
+        return response;
+    }
+
+    public PaymentRequestResponse find(Long merchantId, Long paymentRequestId) {
+        PaymentRequest request = findForMerchant(merchantId, paymentRequestId);
+
+        return toResponse(request);
+    }
+
+    public List<PaymentRequestResponse> listForMerchant(Long merchantId) {
+        return payments.findByMerchantId(merchantId).stream().map(this::toResponse).toList();
+    }
+
+    public List<PaymentRequestResponse> listPendingForCustomer(Long userId) {
+        Account customer = findCustomerWallet(userId);
+
+        return payments.findPendingForCustomer(customer.id()).stream().map(this::toResponse).toList();
+    }
+
+    // The PIN is checked before this runs, and is left out of the idempotency fingerprint
+    @Transactional
+    public PaymentRequestResponse approve(Long userId, Long paymentRequestId, String idempotencyKey) {
+        String owner = "user:" + userId;
+        Optional<PaymentRequestResponse> saved = idempotency.claim(owner, idempotencyKey, "approve:" + paymentRequestId, PaymentRequestResponse.class);
+        if (saved.isPresent()) return saved.get();
+
+        Account customer = findCustomerWallet(userId);
+        boolean claimed = payments.claim(paymentRequestId, customer.id(), Status.APPROVED);
+        if (!claimed) throw notPending(paymentRequestId, customer.id());
+
+        PaymentRequest request = payments.findById(paymentRequestId).orElseThrow();
+        Long merchantAccountId = accounts.findByMerchantId(request.merchantId()).orElseThrow().id();
+        Long platformAccountId = accounts.findSystemAccountId(SystemType.PLATFORM_FEE);
+        long fee = fee(request.amountPaise());
+
+        List<Posting> postings = List.of(
+                new Posting(customer.id(), -request.amountPaise()),
+                new Posting(merchantAccountId, request.amountPaise() - fee),
+                new Posting(platformAccountId, fee));
+        Long transactionId = ledger.post(TransactionType.PAYMENT, postings);
+        payments.setTransaction(paymentRequestId, transactionId);
+
+        PaymentRequestResponse response = toResponse(payments.findById(paymentRequestId).orElseThrow());
+        idempotency.saveResponse(owner, idempotencyKey, response);
+        return response;
+    }
+
+    @Transactional
+    public PaymentRequestResponse decline(Long userId, Long paymentRequestId) {
+        Account customer = findCustomerWallet(userId);
+
+        boolean claimed = payments.claim(paymentRequestId, customer.id(), Status.DECLINED);
+        if (!claimed) throw notPending(paymentRequestId, customer.id());
+
+        return toResponse(payments.findById(paymentRequestId).orElseThrow());
+    }
+
+    // The platform keeps its fee: a refund moves only the refunded amount from the merchant back to the customer
+    @Transactional
+    public RefundResponse refund(Long merchantId, Long paymentRequestId, String idempotencyKey, long amountPaise) {
+        String owner = "merchant:" + merchantId;
+        Optional<RefundResponse> saved = idempotency.claim(owner, idempotencyKey, "refund:" + paymentRequestId + ":" + amountPaise, RefundResponse.class);
+        if (saved.isPresent()) return saved.get();
+
+        PaymentRequest request = findForMerchant(merchantId, paymentRequestId);
+        boolean added = payments.addRefund(paymentRequestId, amountPaise);
+        if (!added && request.status() != Status.APPROVED) throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved payments can be refunded; this one is " + request.status().name().toLowerCase());
+        if (!added) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "At most " + (request.amountPaise() - request.refundedPaise()) + " paise can still be refunded");
+
+        Long merchantAccountId = accounts.findByMerchantId(merchantId).orElseThrow().id();
+        List<Posting> postings = List.of(new Posting(merchantAccountId, -amountPaise), new Posting(request.customerAccountId(), amountPaise));
+        Long transactionId = ledger.postRefund(request.transactionId(), postings);
+
+        PaymentRequest updated = payments.findById(paymentRequestId).orElseThrow();
+        RefundResponse response = new RefundResponse(paymentRequestId, transactionId, amountPaise, updated.refundedPaise(), updated.status());
+        idempotency.saveResponse(owner, idempotencyKey, response);
+        return response;
+    }
+
+    public Long merchantIdOf(Long userId) {
+        Merchant merchant = merchants.findByOwnerUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only merchant accounts can do this"));
+        return merchant.id();
+    }
+
+    static long fee(long amountPaise) {
+        return (amountPaise * FEE_BASIS_POINTS + 5_000) / 10_000;
+    }
+
+    private PaymentRequest findForMerchant(Long merchantId, Long paymentRequestId) {
+        PaymentRequest request = payments.findById(paymentRequestId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found"));
+        if (!request.merchantId().equals(merchantId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found");
+        return request;
+    }
+
+    private Account findCustomerWallet(Long userId) {
+        return accounts.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only customers can do this"));
+    }
+
+    // Explains why the conditional UPDATE changed nothing
+    private ResponseStatusException notPending(Long paymentRequestId, Long customerAccountId) {
+        Optional<PaymentRequest> found = payments.findById(paymentRequestId);
+        boolean mine = found.isPresent() && found.get().customerAccountId().equals(customerAccountId);
+        if (!mine) return new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found");
+
+        PaymentRequest request = found.get();
+        boolean expired = request.status() == Status.EXPIRED || (request.status() == Status.PENDING && !request.expiresAt().isAfter(Instant.now()));
+        if (expired) return new ResponseStatusException(HttpStatus.CONFLICT, "This payment request has expired");
+        return new ResponseStatusException(HttpStatus.CONFLICT, "This payment request is already " + request.status().name().toLowerCase());
+    }
+
+    private PaymentRequestResponse toResponse(PaymentRequest request) {
+        return new PaymentRequestResponse(request.id(), request.merchantName(), request.customerUpiId(), request.orderRef(), request.amountPaise(),
+                request.status(), request.expiresAt(), request.refundedPaise(), request.createdAt());
+    }
+}

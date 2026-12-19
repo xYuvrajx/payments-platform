@@ -22,6 +22,8 @@ import java.util.Optional;
 @Service
 public class TransferService {
 
+    private static final long MIN_AMOUNT_PAISE = 100;
+
     private final AccountRepository accounts;
     private final LedgerService ledger;
     private final IdempotencyService idempotency;
@@ -34,6 +36,8 @@ public class TransferService {
 
     @Transactional
     public AddMoneyResponse addMoney(Long userId, String idempotencyKey, AddMoneyRequest request) {
+        checkMinimum(request.amountPaise());
+
         String owner = "user:" + userId;
         Optional<AddMoneyResponse> saved = idempotency.claim(owner, idempotencyKey, "add-money:" + request.amountPaise(), AddMoneyResponse.class);
         if (saved.isPresent()) return saved.get();
@@ -52,6 +56,8 @@ public class TransferService {
     // The PIN is checked before this runs, and is left out of the idempotency fingerprint
     @Transactional
     public TransferResponse send(Long userId, String idempotencyKey, SendMoneyRequest request) {
+        checkMinimum(request.amountPaise());
+
         String owner = "user:" + userId;
         Optional<TransferResponse> saved = idempotency.claim(owner, idempotencyKey, "send:" + request.toUpiId() + ":" + request.amountPaise(), TransferResponse.class);
         if (saved.isPresent()) return saved.get();
@@ -59,6 +65,7 @@ public class TransferService {
         Account from = findCustomerWallet(userId);
         Account to = accounts.findWalletByUpiId(request.toUpiId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No wallet has the UPI ID " + request.toUpiId()));
         if (to.id().equals(from.id())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can't send money to yourself");
+        if (to.merchantId() != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Merchants are paid through payment requests, not transfers");
 
         List<Posting> postings = List.of(new Posting(from.id(), -request.amountPaise()), new Posting(to.id(), request.amountPaise()));
         Long transactionId = ledger.post(TransactionType.TRANSFER, postings);
@@ -66,6 +73,11 @@ public class TransferService {
         TransferResponse response = new TransferResponse(transactionId, to.upiId(), request.amountPaise());
         idempotency.saveResponse(owner, idempotencyKey, response);
         return response;
+    }
+
+    // @Valid only runs in the controller, so callers that skip it are checked here too
+    private void checkMinimum(long amountPaise) {
+        if (amountPaise < MIN_AMOUNT_PAISE) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be at least ₹1");
     }
 
     private Account findCustomerWallet(Long userId) {

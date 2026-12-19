@@ -1,0 +1,52 @@
+package com.paymentsplatform.server.payment;
+
+import com.paymentsplatform.server.auth.PinService;
+import com.paymentsplatform.server.payment.PaymentDto.ApproveRequest;
+import com.paymentsplatform.server.payment.PaymentDto.PaymentRequestResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/payment-requests")
+public class CustomerPaymentController {
+
+    private final PaymentService paymentService;
+    private final PinService pinService;
+
+    public CustomerPaymentController(PaymentService paymentService, PinService pinService) {
+        this.paymentService = paymentService;
+        this.pinService = pinService;
+    }
+
+    @GetMapping
+    ResponseEntity<List<PaymentRequestResponse>> listPending(@AuthenticationPrincipal Jwt jwt) {
+        List<PaymentRequestResponse> response = paymentService.listPendingForCustomer(Long.valueOf(jwt.getSubject()));
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PostMapping("/{id}/approve")
+    ResponseEntity<PaymentRequestResponse> approve(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @RequestHeader("Idempotency-Key") String idempotencyKey, @Valid @RequestBody ApproveRequest request) {
+        Long userId = Long.valueOf(jwt.getSubject());
+        pinService.verify(userId, request.pin());
+        PaymentRequestResponse response = paymentService.approve(userId, id, idempotencyKey);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PostMapping("/{id}/decline")
+    ResponseEntity<PaymentRequestResponse> decline(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        PaymentRequestResponse response = paymentService.decline(Long.valueOf(jwt.getSubject()), id);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+}

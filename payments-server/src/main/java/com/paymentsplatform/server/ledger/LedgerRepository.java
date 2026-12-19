@@ -12,8 +12,11 @@ public class LedgerRepository {
         this.jdbc = jdbc;
     }
 
-    public Long createTransaction(TransactionType type) {
-        return jdbc.sql("INSERT INTO transactions (type) VALUES (?) RETURNING id").param(type.name()).query(Long.class).single();
+    public Long createTransaction(TransactionType type, Long originalTransactionId) {
+        return jdbc.sql("INSERT INTO transactions (type, original_transaction_id) VALUES (?, ?) RETURNING id")
+                .params(type.name(), originalTransactionId)
+                .query(Long.class)
+                .single();
     }
 
     public void addEntry(Long transactionId, Long accountId, long amountPaise, Long balanceAfter) {

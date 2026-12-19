@@ -1,0 +1,53 @@
+package com.paymentsplatform.server.payment;
+
+import com.paymentsplatform.server.payment.PaymentRequest.Status;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+
+public final class PaymentDto {
+
+    private PaymentDto() {}
+
+    public record CreatePaymentRequest(
+            @NotBlank @Size(max = 40) String customerUpiId,
+            @Min(value = 100, message = "must be at least ₹1") @Max(value = 10_000_000, message = "must be at most ₹1,00,000") long amountPaise,
+            @NotBlank @Size(max = 100) String orderRef,
+            @Min(1) @Max(1440) int expiresInMinutes
+    ) {
+        public CreatePaymentRequest {
+            if (customerUpiId != null) customerUpiId = customerUpiId.strip().toLowerCase();
+            if (orderRef != null) orderRef = orderRef.strip();
+        }
+    }
+
+    public record ApproveRequest(
+            @NotBlank @Pattern(regexp = "\\d{4}", message = "must be exactly 4 digits") String pin
+    ) {
+    }
+
+    public record RefundRequest(
+            @Positive @Max(value = 10_000_000, message = "must be at most ₹1,00,000") long amountPaise
+    ) {
+    }
+
+    public record PaymentRequestResponse(
+            Long id,
+            String merchantName,
+            String customerUpiId,
+            String orderRef,
+            long amountPaise,
+            Status status,
+            Instant expiresAt,
+            long refundedPaise,
+            Instant createdAt
+    ) {
+    }
+
+    public record RefundResponse(Long paymentRequestId, Long transactionId, long amountPaise, long refundedPaise, Status status) { }
+}

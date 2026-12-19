@@ -1,0 +1,223 @@
+package com.paymentsplatform.server;
+
+import com.paymentsplatform.server.account.Account.SystemType;
+import com.paymentsplatform.server.account.AccountRepository;
+import com.paymentsplatform.server.auth.User.Role;
+import com.paymentsplatform.server.auth.UserRepository;
+import com.paymentsplatform.server.ledger.Posting;
+import com.paymentsplatform.server.merchant.MerchantRepository;
+import com.paymentsplatform.server.payment.PaymentDto.CreatePaymentRequest;
+import com.paymentsplatform.server.payment.PaymentRequest;
+import com.paymentsplatform.server.payment.PaymentRequest.Status;
+import com.paymentsplatform.server.payment.PaymentRequestRepository;
+import com.paymentsplatform.server.payment.PaymentService;
+import com.paymentsplatform.server.transfer.TransferDto.AddMoneyRequest;
+import com.paymentsplatform.server.transfer.TransferService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@SpringBootTest(properties = "jwt.secret=test-only-signing-key-for-context-loads")
+@Import(TestcontainersConfig.class)
+class PaymentServiceTests {
+
+    @Autowired PaymentService payments;
+    @Autowired PaymentRequestRepository requests;
+    @Autowired TransferService transfers;
+    @Autowired UserRepository users;
+    @Autowired MerchantRepository merchants;
+    @Autowired AccountRepository accounts;
+    @Autowired JdbcClient jdbc;
+
+    private Long userId;
+    private Long merchantId;
+    private Long customerWallet;
+    private Long merchantWallet;
+    private Long requestId;
+    private String upiId;
+
+    @BeforeEach
+    void setUp() {
+        String handle = "buyer" + UUID.randomUUID().toString().substring(0, 8);
+        upiId = handle + "@pay";
+        userId = users.create(handle + "@example.com", "unused", handle, Role.CUSTOMER, "unused");
+        accounts.createForUser(userId, upiId);
+        customerWallet = accounts.findByUserId(userId).orElseThrow().id();
+        transfers.addMoney(userId, "deposit", new AddMoneyRequest(100_000));
+
+        String shop = "shop" + userId;
+        Long ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
+        merchantId = merchants.create(ownerId, shop, "unused");
+        accounts.createForMerchant(merchantId, shop + "@pay");
+        merchantWallet = accounts.findByMerchantId(merchantId).orElseThrow().id();
+
+        requestId = createRequest("order");
+        assertThat(request().status()).isEqualTo(Status.PENDING);
+    }
+
+    @Test
+    void databaseRequiresAtLeastOneRupeePerPayment() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> requests.create(merchantId, customerWallet, "below-minimum", 99, 10));
+
+        Long id = requests.create(merchantId, customerWallet, "minimum", 100, 10);
+        assertThat(requests.findById(id).orElseThrow().amountPaise()).isEqualTo(100);
+    }
+
+    @Test
+    void approvalAndExpiryHaveOneWinner() throws Exception {
+        var results = race(() -> payments.approve(userId, requestId, "approve"), () -> {
+            backdate();
+            requests.expireOverdue();
+        });
+
+        assertThat(results.getLast()).isEqualTo(200);
+        if (results.getFirst() == 409) {
+            assertExpired();
+        } else {
+            assertThat(results.getFirst()).isEqualTo(200);
+            assertPaidOnce();
+        }
+    }
+
+    @Test
+    void overdueRequestCannotBeApprovedEvenBeforeExpiryJobRuns() {
+        backdate();
+        assertThat(status(() -> payments.approve(userId, requestId, "approve"))).isEqualTo(409);
+        requests.expireOverdue();
+        assertExpired();
+    }
+
+    @Test
+    void concurrentApprovalsMoveMoneyOnce() throws Exception {
+        var results = race(() -> payments.approve(userId, requestId, "first"),
+                () -> payments.approve(userId, requestId, "second"));
+
+        assertThat(results).containsExactlyInAnyOrder(200, 409);
+        assertPaidOnce();
+    }
+
+    @Test
+    void concurrentRefundsCannotExceedPayment() throws Exception {
+        payments.approve(userId, requestId, "approve");
+        Long original = request().transactionId();
+        // Give the merchant enough to cover both attempts so only the refund limit can stop one.
+        payments.approve(userId, createRequest("second-order"), "second-approval");
+
+        var results = race(() -> payments.refund(merchantId, requestId, "first", 6_000),
+                () -> payments.refund(merchantId, requestId, "second", 6_000));
+
+        assertThat(results).containsExactlyInAnyOrder(200, 422);
+        assertThat(request().status()).isEqualTo(Status.APPROVED);
+        assertThat(request().refundedPaise()).isEqualTo(6_000);
+        assertBalances(86_000, 13_600);
+        Long partial = refunds(original).getFirst();
+        assertThat(refunds(original)).containsExactly(partial);
+        assertThat(entries(partial)).containsExactlyInAnyOrder(new Posting(merchantWallet, -6_000), new Posting(customerWallet, 6_000));
+
+        var rest = payments.refund(merchantId, requestId, "rest", 4_000);
+        assertThat(status(() -> payments.refund(merchantId, requestId, "extra", 1))).isEqualTo(409);
+        assertThat(request().status()).isEqualTo(Status.REFUNDED);
+        assertThat(request().refundedPaise()).isEqualTo(10_000);
+        assertThat(refunds(original)).containsExactlyInAnyOrder(partial, rest.transactionId());
+        assertThat(entries(rest.transactionId())).containsExactlyInAnyOrder(new Posting(merchantWallet, -4_000), new Posting(customerWallet, 4_000));
+        assertBalances(90_000, 9_600);
+    }
+
+    @Test
+    void insufficientMerchantBalanceRollsBackFullRefund() {
+        payments.approve(userId, requestId, "approve");
+
+        assertThat(status(() -> payments.refund(merchantId, requestId, "full", 10_000))).isEqualTo(422);
+        assertThat(request().refundedPaise()).isZero();
+        assertThat(refunds(request().transactionId())).isEmpty();
+        assertPaidOnce();
+    }
+
+    private Long createRequest(String order) {
+        return payments.create(merchantId, order, new CreatePaymentRequest(upiId, 10_000, order, 10)).id();
+    }
+
+    private PaymentRequest request() {
+        return requests.findById(requestId).orElseThrow();
+    }
+
+    private void backdate() {
+        jdbc.sql("UPDATE payment_requests SET expires_at = now() - interval '1 second' WHERE id = ? AND status = 'PENDING'")
+                .param(requestId).update();
+    }
+
+    private void assertPaidOnce() {
+        PaymentRequest paid = request();
+        assertThat(paid.status()).isEqualTo(Status.APPROVED);
+        assertThat(paymentIds()).containsExactly(paid.transactionId());
+        Long platform = accounts.findSystemAccountId(SystemType.PLATFORM_FEE);
+        assertThat(entries(paid.transactionId())).containsExactlyInAnyOrder(
+                new Posting(customerWallet, -10_000), new Posting(merchantWallet, 9_800), new Posting(platform, 200));
+        assertBalances(90_000, 9_800);
+    }
+
+    private void assertExpired() {
+        assertThat(request().status()).isEqualTo(Status.EXPIRED);
+        assertThat(request().transactionId()).isNull();
+        assertThat(paymentIds()).isEmpty();
+        assertBalances(100_000, 0);
+    }
+
+    private void assertBalances(long customer, long merchant) {
+        assertThat(accounts.findByUserId(userId).orElseThrow().balancePaise()).isEqualTo(customer);
+        assertThat(accounts.findByMerchantId(merchantId).orElseThrow().balancePaise()).isEqualTo(merchant);
+    }
+
+    private List<Long> paymentIds() {
+        return jdbc.sql("""
+                SELECT t.id FROM transactions t JOIN ledger_entries e ON e.transaction_id = t.id
+                WHERE t.type = 'PAYMENT' AND e.account_id = ?
+                """).param(customerWallet).query(Long.class).list();
+    }
+
+    private List<Long> refunds(Long original) {
+        return jdbc.sql("SELECT id FROM transactions WHERE type = 'REFUND' AND original_transaction_id = ?")
+                .param(original).query(Long.class).list();
+    }
+
+    private List<Posting> entries(Long transactionId) {
+        return jdbc.sql("SELECT account_id, amount_paise FROM ledger_entries WHERE transaction_id = ?")
+                .param(transactionId).query(Posting.class).list();
+    }
+
+    private List<Integer> race(Runnable first, Runnable second) throws Exception {
+        var start = new CyclicBarrier(2);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var other = executor.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                return status(second);
+            });
+            start.await(10, TimeUnit.SECONDS);
+            return List.of(status(first), other.get(15, TimeUnit.SECONDS));
+        }
+    }
+
+    private int status(Runnable operation) {
+        try {
+            operation.run();
+            return 200;
+        } catch (ResponseStatusException error) {
+            return error.getStatusCode().value();
+        }
+    }
+}

@@ -1,0 +1,80 @@
+package com.paymentsplatform.server.payment;
+
+import com.paymentsplatform.server.payment.PaymentRequest.Status;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class PaymentRequestRepository {
+
+    private static final String SELECT = """
+            SELECT pr.*, m.name AS merchant_name, a.upi_id AS customer_upi_id
+              FROM payment_requests pr
+              JOIN merchants m ON m.id = pr.merchant_id
+              JOIN accounts a ON a.id = pr.customer_account_id
+            """;
+
+    private final JdbcClient jdbc;
+
+    public PaymentRequestRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Long create(Long merchantId, Long customerAccountId, String orderRef, long amountPaise, int expiresInMinutes) {
+        return jdbc.sql("""
+                        INSERT INTO payment_requests (merchant_id, customer_account_id, order_ref, amount_paise, expires_at)
+                        VALUES (?, ?, ?, ?, now() + make_interval(mins => ?))
+                        RETURNING id
+                        """)
+                .params(merchantId, customerAccountId, orderRef, amountPaise, expiresInMinutes)
+                .query(Long.class)
+                .single();
+    }
+
+    public Optional<PaymentRequest> findById(Long id) {
+        return jdbc.sql(SELECT + " WHERE pr.id = ?").param(id).query(PaymentRequest.class).optional();
+    }
+
+    public List<PaymentRequest> findByMerchantId(Long merchantId) {
+        return jdbc.sql(SELECT + " WHERE pr.merchant_id = ? ORDER BY pr.id DESC").param(merchantId).query(PaymentRequest.class).list();
+    }
+
+    public List<PaymentRequest> findPendingForCustomer(Long customerAccountId) {
+        return jdbc.sql(SELECT + " WHERE pr.customer_account_id = ? AND pr.status = 'PENDING' AND pr.expires_at > now() ORDER BY pr.id DESC")
+                .param(customerAccountId)
+                .query(PaymentRequest.class)
+                .list();
+    }
+
+    // Approve, decline and expire all need status = 'PENDING', so only one of them can win
+    public boolean claim(Long id, Long customerAccountId, Status newStatus) {
+        int rows = jdbc.sql("UPDATE payment_requests SET status = ? WHERE id = ? AND customer_account_id = ? AND status = 'PENDING' AND expires_at > now()")
+                .params(newStatus.name(), id, customerAccountId)
+                .update();
+        return rows == 1;
+    }
+
+    public void setTransaction(Long id, Long transactionId) {
+        jdbc.sql("UPDATE payment_requests SET transaction_id = ? WHERE id = ?").params(transactionId, id).update();
+    }
+
+    public boolean addRefund(Long id, long amountPaise) {
+        int rows = jdbc.sql("""
+                        UPDATE payment_requests
+                           SET refunded_paise = refunded_paise + :amount,
+                               status = CASE WHEN refunded_paise + :amount = amount_paise THEN 'REFUNDED' ELSE status END
+                         WHERE id = :id AND status = 'APPROVED' AND refunded_paise + :amount <= amount_paise
+                        """)
+                .param("amount", amountPaise)
+                .param("id", id)
+                .update();
+        return rows == 1;
+    }
+
+    public int expireOverdue() {
+        return jdbc.sql("UPDATE payment_requests SET status = 'EXPIRED' WHERE status = 'PENDING' AND expires_at <= now()").update();
+    }
+}

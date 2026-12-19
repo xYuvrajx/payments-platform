@@ -3,6 +3,10 @@ package com.paymentsplatform.server;
 import com.paymentsplatform.server.account.AccountRepository;
 import com.paymentsplatform.server.auth.User.Role;
 import com.paymentsplatform.server.auth.UserRepository;
+import com.paymentsplatform.server.ledger.LedgerService;
+import com.paymentsplatform.server.ledger.Posting;
+import com.paymentsplatform.server.ledger.TransactionType;
+import com.paymentsplatform.server.merchant.MerchantRepository;
 import com.paymentsplatform.server.transfer.TransferDto.AddMoneyRequest;
 import com.paymentsplatform.server.transfer.TransferDto.SendMoneyRequest;
 import com.paymentsplatform.server.transfer.TransferDto.TransferResponse;
@@ -13,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -34,6 +39,8 @@ class TransferServiceTests {
     @Autowired TransferService transfers;
     @Autowired UserRepository users;
     @Autowired AccountRepository accounts;
+    @Autowired MerchantRepository merchants;
+    @Autowired LedgerService ledger;
     @Autowired JdbcClient jdbc;
 
     private Wallet alice;
@@ -46,19 +53,60 @@ class TransferServiceTests {
     }
 
     @Test
+    void directTransferToMerchantIsRejected() {
+        String shop = "shop" + alice.userId();
+        Long ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
+        Long merchantId = merchants.create(ownerId, shop, "unused");
+        accounts.createForMerchant(merchantId, shop + "@pay");
+        transfers.addMoney(alice.userId(), "deposit", new AddMoneyRequest(500));
+
+        var request = new SendMoneyRequest(shop + "@pay", 500, "1234");
+        var error = assertThrows(ResponseStatusException.class, () -> transfers.send(alice.userId(), "order", request));
+
+        assertThat(error.getStatusCode().value()).isEqualTo(400);
+        assertWallet(alice, 500, 0);
+        assertThat(accounts.findByMerchantId(merchantId).orElseThrow().balancePaise()).isZero();
+    }
+
+    @Test
+    @Transactional
+    void ledgerRejectsRepeatedAccountEvenWhenPostingsBalance() {
+        Long id = accounts.findByUserId(alice.userId()).orElseThrow().id();
+        List<Posting> postings = List.of(new Posting(id, 500), new Posting(id, -500));
+
+        var error = assertThrows(IllegalStateException.class, () -> ledger.post(TransactionType.TRANSFER, postings));
+
+        assertThat(error.getMessage()).contains("only once");
+        assertWallet(alice, 0, 0);
+    }
+
+    @Test
     void parallelTransfersKeepEveryWalletInBalance() throws Exception {
         transfers.addMoney(alice.userId(), "deposit", new AddMoneyRequest(100_000));
         transfers.addMoney(bob.userId(), "deposit", new AddMoneyRequest(100_000));
 
         List<TransferResponse> responses = runTogether(1_000, i -> {
             if (i % 2 == 0) return send(alice, bob, "transfer-" + i, 100);
-            return send(bob, alice, "transfer-" + i, 60);
+            return send(bob, alice, "transfer-" + i, 120);
         });
 
         assertThat(responses).extracting(TransferResponse::transactionId).doesNotHaveDuplicates();
-        assertWallet(alice, 80_000, 1_000);
-        assertWallet(bob, 120_000, 1_000);
+        assertWallet(alice, 110_000, 1_000);
+        assertWallet(bob, 90_000, 1_000);
         assertBalancedLedger();
+    }
+
+    @Test
+    void amountsBelowOneRupeeAreRejected() {
+        var topUpError = assertThrows(ResponseStatusException.class, () -> transfers.addMoney(alice.userId(), "small-top-up", new AddMoneyRequest(99)));
+        transfers.addMoney(alice.userId(), "one-rupee-top-up", new AddMoneyRequest(100));
+        var sendError = assertThrows(ResponseStatusException.class, () -> send(alice, bob, "small-send", 99));
+        send(alice, bob, "one-rupee-send", 100);
+
+        assertThat(topUpError.getStatusCode().value()).isEqualTo(400);
+        assertThat(sendError.getStatusCode().value()).isEqualTo(400);
+        assertWallet(alice, 0, 1);
+        assertWallet(bob, 100, 1);
     }
 
     @Test

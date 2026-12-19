@@ -15,7 +15,9 @@
 - Money is stored as whole paise (`long`), never `double`.
 - Row locks (`SELECT … FOR UPDATE`), always taken in account-ID order, so two transfers never overdraw an account or block each other forever.
 - Idempotency keys, so a retried request never charges twice.
-- Payment-request states: pending → approved / declined / expired → refunded. Every state change is a single conditional update.
+- A payment request records the merchant, customer wallet, order reference, amount, expiry and status. It starts pending and can be approved, declined or expired. Only approval creates a PAYMENT and sets payment_requests.transaction_id.
+- Each full or partial refund creates a REFUND transaction with its own ledger entries. Only refunds set transactions.original_transaction_id, a foreign key to the original PAYMENT. Multiple refunds can reference the same payment. No separate refunds table.
+- In the same database transaction, conditionally increase payment_requests.refunded_paise without exceeding the paid amount. Mark the request refunded when the full amount has been returned.
 - Outbox table → Kafka → webhook sender, with HMAC signatures, retries with backoff, a dead-letter state and replay.
 - Redis rate limiting per API key; JWT login for customers, API keys for merchants (as in feature-flags).
 - Plain SQL with JdbcClient (no JPA), so every lock and update is visible in the code.
