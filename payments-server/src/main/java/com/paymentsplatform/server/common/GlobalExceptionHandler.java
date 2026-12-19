@@ -44,13 +44,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String constraint = null;
         if (ex.getMostSpecificCause() instanceof PSQLException psql && psql.getServerErrorMessage() != null) constraint = psql.getServerErrorMessage().getConstraint();
 
-        if ("uq_users_email".equals(constraint)) return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Email is already registered");
-        if ("uq_accounts_upi_id".equals(constraint)) return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "This UPI ID is taken");
+        if ("uq_users_email".equals(constraint)) return conflict("email", "This email is already registered");
+        if ("uq_accounts_upi_id".equals(constraint)) return conflict("upiHandle", "This UPI ID is taken");
 
         boolean nulCharacter = ex.getMostSpecificCause() instanceof PSQLException psql && NUL_CHARACTER.contains(psql.getSQLState());
         if (nulCharacter) return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Text can't contain the NUL character (\\u0000)");
 
         return handleUnexpected(ex);
+    }
+
+    // Named like a validation error's field, so a form can show it under the input it's about
+    private static ProblemDetail conflict(String field, String message) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, message);
+        problem.setProperty("errors", Map.of(field, message));
+        return problem;
     }
 
     @ExceptionHandler(Exception.class)

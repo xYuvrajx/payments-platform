@@ -47,6 +47,13 @@ public class MerchantPaymentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @PostMapping("/api/merchant/payment-links")
+    ResponseEntity<PaymentRequestResponse> createFromDashboard(@AuthenticationPrincipal Jwt jwt, @RequestHeader("Idempotency-Key") String idempotencyKey, @Valid @RequestBody CreatePaymentRequest request) {
+        Long merchantId = paymentService.merchantIdOf(Long.valueOf(jwt.getSubject()));
+        PaymentRequestResponse response = paymentService.create(merchantId, idempotencyKey, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
     @GetMapping("/api/merchant/payments")
     ResponseEntity<List<PaymentRequestResponse>> list(@AuthenticationPrincipal Jwt jwt) {
         Long merchantId = paymentService.merchantIdOf(Long.valueOf(jwt.getSubject()));

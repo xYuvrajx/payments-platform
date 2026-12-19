@@ -14,14 +14,15 @@ public final class PaymentDto {
 
     private PaymentDto() {}
 
+    // Without a customerUpiId it's a payment link: anyone with the link can pay it, once
     public record CreatePaymentRequest(
-            @NotBlank @Size(max = 40) String customerUpiId,
+            @Size(max = 40) String customerUpiId,
             @Min(value = 100, message = "must be at least ₹1") @Max(value = 10_000_000, message = "must be at most ₹1,00,000") long amountPaise,
             @NotBlank @Size(max = 100) String orderRef,
             @Min(1) @Max(1440) int expiresInMinutes
     ) {
         public CreatePaymentRequest {
-            if (customerUpiId != null) customerUpiId = customerUpiId.strip().toLowerCase();
+            if (customerUpiId != null) customerUpiId = customerUpiId.isBlank() ? null : customerUpiId.strip().toLowerCase();
             if (orderRef != null) orderRef = orderRef.strip();
         }
     }
@@ -38,6 +39,7 @@ public final class PaymentDto {
 
     public record PaymentRequestResponse(
             Long id,
+            String token,
             String merchantName,
             String customerUpiId,
             String orderRef,
@@ -46,6 +48,19 @@ public final class PaymentDto {
             Instant expiresAt,
             long refundedPaise,
             Instant createdAt
+    ) {
+    }
+
+    // What the /pay/{token} page shows; forYou is false for a payment link nobody has paid yet
+    public record PayPageResponse(
+            String token,
+            String merchantName,
+            String merchantUpiId,
+            String orderRef,
+            long amountPaise,
+            Status status,
+            Instant expiresAt,
+            boolean forYou
     ) {
     }
 

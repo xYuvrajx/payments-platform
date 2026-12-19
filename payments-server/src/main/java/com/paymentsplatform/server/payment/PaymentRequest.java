@@ -4,8 +4,10 @@ import java.time.Instant;
 
 public record PaymentRequest(
         Long id,
+        String token,
         Long merchantId,
         String merchantName,
+        String merchantUpiId,
         Long customerAccountId,
         String customerUpiId,
         String orderRef,

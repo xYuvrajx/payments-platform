@@ -234,6 +234,63 @@ class PaymentServiceTests {
         assertPaidOnce();
     }
 
+    @Test
+    void openingOrFailingToPayALinkLeavesItAvailable() {
+        var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));
+        Long other = anotherCustomer();
+
+        assertThat(payments.findForPayPage(other, link.token()).forYou()).isFalse();
+        assertThat(status(() -> payments.declineByToken(other, link.token()))).isEqualTo(409);
+        assertThat(status(() -> payments.approveByToken(other, link.token(), "empty"))).isEqualTo(422);
+        assertThat(requests.findById(link.id()).orElseThrow().customerAccountId()).isNull();
+        assertThat(eventTypes()).isEmpty();
+
+        var paid = payments.approveByToken(userId, link.token(), "pay");
+        assertThat(payments.approveByToken(userId, link.token(), "pay")).isEqualTo(paid);
+        assertThat(paid.customerUpiId()).isEqualTo(upiId);
+        assertThat(eventTypes()).containsExactly("payment.approved");
+        assertBalances(90_000, 9_800);
+    }
+
+    @Test
+    void onlyOneOfTwoCustomersCanPayTheSameLink() throws Exception {
+        var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));
+        Long other = anotherCustomer();
+        transfers.addMoney(other, "deposit", new AddMoneyRequest(100_000));
+
+        var results = race(() -> payments.approveByToken(userId, link.token(), "first"),
+                () -> payments.approveByToken(other, link.token(), "second"));
+
+        assertThat(results).containsExactlyInAnyOrder(200, 404);
+        Long winner = results.getFirst() == 200 ? userId : other;
+        Long loser = winner.equals(userId) ? other : userId;
+        var payer = accounts.findByUserId(winner).orElseThrow();
+        assertThat(requests.findById(link.id()).orElseThrow().customerAccountId()).isEqualTo(payer.id());
+        assertThat(payer.balancePaise()).isEqualTo(90_000);
+        assertThat(accounts.findByUserId(loser).orElseThrow().balancePaise()).isEqualTo(100_000);
+        assertThat(accounts.findByMerchantId(merchantId).orElseThrow().balancePaise()).isEqualTo(9_800);
+        assertThat(eventTypes()).containsExactly("payment.approved");
+    }
+
+    @Test
+    void expiringAnUnpaidLinkKeepsItUnassigned() {
+        var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));
+        requestId = link.id();
+        backdate();
+        payments.expireOverdue();
+
+        assertExpired();
+        assertThat(request().customerAccountId()).isNull();
+        assertThat(status(() -> payments.approveByToken(userId, link.token(), "late"))).isEqualTo(409);
+    }
+
+    private Long anotherCustomer() {
+        String handle = "other" + userId;
+        Long id = users.create(handle + "@example.com", "unused", handle, Role.CUSTOMER, "unused");
+        accounts.createForUser(id, handle + "@pay");
+        return id;
+    }
+
     private Long createRequest(String order) {
         return payments.create(merchantId, order, new CreatePaymentRequest(upiId, 10_000, order, 10)).id();
     }

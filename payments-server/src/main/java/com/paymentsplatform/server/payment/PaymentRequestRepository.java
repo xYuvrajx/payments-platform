@@ -1,6 +1,5 @@
 package com.paymentsplatform.server.payment;
 
-import com.paymentsplatform.server.payment.PaymentRequest.Status;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -11,10 +10,11 @@ import java.util.Optional;
 public class PaymentRequestRepository {
 
     private static final String SELECT = """
-            SELECT pr.*, m.name AS merchant_name, a.upi_id AS customer_upi_id
+            SELECT pr.*, m.name AS merchant_name, ma.upi_id AS merchant_upi_id, a.upi_id AS customer_upi_id
               FROM payment_requests pr
               JOIN merchants m ON m.id = pr.merchant_id
-              JOIN accounts a ON a.id = pr.customer_account_id
+              JOIN accounts ma ON ma.merchant_id = pr.merchant_id
+              LEFT JOIN accounts a ON a.id = pr.customer_account_id
             """;
 
     private final JdbcClient jdbc;
@@ -38,6 +38,10 @@ public class PaymentRequestRepository {
         return jdbc.sql(SELECT + " WHERE pr.id = ?").param(id).query(PaymentRequest.class).optional();
     }
 
+    public Optional<PaymentRequest> findByToken(String token) {
+        return jdbc.sql(SELECT + " WHERE pr.token = ?").param(token).query(PaymentRequest.class).optional();
+    }
+
     public List<PaymentRequest> findByMerchantId(Long merchantId) {
         return jdbc.sql(SELECT + " WHERE pr.merchant_id = ? ORDER BY pr.id DESC").param(merchantId).query(PaymentRequest.class).list();
     }
@@ -49,10 +53,25 @@ public class PaymentRequestRepository {
                 .list();
     }
 
-    // Approve, decline and expire all need status = 'PENDING', so only one of them can win
-    public boolean claim(Long id, Long customerAccountId, Status newStatus) {
-        int rows = jdbc.sql("UPDATE payment_requests SET status = ? WHERE id = ? AND customer_account_id = ? AND status = 'PENDING' AND expires_at > now()")
-                .params(newStatus.name(), id, customerAccountId)
+    // Approve, decline and expire all need status = 'PENDING', so only one of them can win.
+    // A payment link has no customer yet: the one who approves it first becomes its customer
+    public boolean claimForApproval(Long id, Long customerAccountId) {
+        int rows = jdbc.sql("""
+                        UPDATE payment_requests
+                           SET status = 'APPROVED', customer_account_id = :customer
+                         WHERE id = :id AND status = 'PENDING' AND expires_at > now()
+                           AND (customer_account_id = :customer OR customer_account_id IS NULL)
+                        """)
+                .param("customer", customerAccountId)
+                .param("id", id)
+                .update();
+        return rows == 1;
+    }
+
+    // Only the customer a request was sent to can decline it, so a payment link can't be declined
+    public boolean claimForDecline(Long id, Long customerAccountId) {
+        int rows = jdbc.sql("UPDATE payment_requests SET status = 'DECLINED' WHERE id = ? AND customer_account_id = ? AND status = 'PENDING' AND expires_at > now()")
+                .params(id, customerAccountId)
                 .update();
         return rows == 1;
     }
@@ -80,10 +99,11 @@ public class PaymentRequestRepository {
                         WITH expired AS (
                             UPDATE payment_requests SET status = 'EXPIRED' WHERE status = 'PENDING' AND expires_at <= now() RETURNING *
                         )
-                        SELECT expired.*, m.name AS merchant_name, a.upi_id AS customer_upi_id
+                        SELECT expired.*, m.name AS merchant_name, ma.upi_id AS merchant_upi_id, a.upi_id AS customer_upi_id
                           FROM expired
                           JOIN merchants m ON m.id = expired.merchant_id
-                          JOIN accounts a ON a.id = expired.customer_account_id
+                          JOIN accounts ma ON ma.merchant_id = expired.merchant_id
+                          LEFT JOIN accounts a ON a.id = expired.customer_account_id
                         """)
                 .query(PaymentRequest.class)
                 .list();

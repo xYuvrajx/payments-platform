@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 
 @Service
@@ -29,7 +30,7 @@ public class PinService {
         if (user.pinHash() == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only customers have a PIN");
 
         boolean locked = user.pinLockedUntil() != null && user.pinLockedUntil().isAfter(Instant.now());
-        if (locked) throw new ResponseStatusException(HttpStatus.LOCKED, "Too many wrong PINs: try again after " + user.pinLockedUntil());
+        if (locked) throw new ResponseStatusException(HttpStatus.LOCKED, "Too many wrong PINs: try again in " + minutesUntil(user.pinLockedUntil()));
 
         if (passwordEncoder.matches(pin, user.pinHash())) {
             users.resetPinAttempts(userId);
@@ -43,6 +44,13 @@ public class PinService {
         }
 
         users.recordWrongPin(userId, wrongTries);
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Wrong PIN: " + (MAX_WRONG_TRIES - wrongTries) + " tries left");
+        int triesLeft = MAX_WRONG_TRIES - wrongTries;
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Wrong PIN: " + triesLeft + (triesLeft == 1 ? " try left" : " tries left"));
+    }
+
+    // Rounded up, so the last minute shows as "1 minute", not "0 minutes"
+    private static String minutesUntil(Instant time) {
+        long minutes = Duration.between(Instant.now(), time).toMinutes() + 1;
+        return minutes == 1 ? "1 minute" : minutes + " minutes";
     }
 }

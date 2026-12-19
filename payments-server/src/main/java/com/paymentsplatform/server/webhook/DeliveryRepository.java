@@ -78,7 +78,7 @@ public class DeliveryRepository {
     }
 
     public boolean replay(Long id, Long merchantId) {
-        int rows = jdbc.sql("UPDATE webhook_deliveries SET status = 'PENDING', attempts = 0, last_error = NULL, next_attempt_at = now() WHERE id = ? AND merchant_id = ?")
+        int rows = jdbc.sql("UPDATE webhook_deliveries SET status = 'PENDING', attempts = 0, last_error = NULL, delivered_at = NULL, next_attempt_at = now() WHERE id = ? AND merchant_id = ?")
                 .params(id, merchantId)
                 .update();
         return rows == 1;
