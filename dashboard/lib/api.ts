@@ -55,6 +55,8 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      // a request lost on the way never gets an answer, so give up and let them retry (same idempotency key)
+      signal: AbortSignal.timeout(30_000),
     });
   } catch {
     throw new ApiError(0, UNREACHABLE);
