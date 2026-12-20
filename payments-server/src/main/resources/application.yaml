@@ -11,7 +11,15 @@ spring:
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
   kafka:
-    bootstrap-servers: localhost:${KAFKA_PORT}
+    bootstrap-servers: ${KAFKA_HOST}:${KAFKA_PORT}
+    security:
+      protocol: ${KAFKA_SECURITY_PROTOCOL}
+    properties:
+      "[sasl.mechanism]": PLAIN
+      "[sasl.jaas.config]": >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="${KAFKA_USERNAME}"
+        password="${KAFKA_PASSWORD}";
     consumer:
       auto-offset-reset: earliest
     producer:
