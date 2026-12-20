@@ -29,7 +29,6 @@ export default function ApiKeysPage() {
       setKeys(await api<ApiKey[]>("/merchant/api-keys"));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      // The error takes the list's place, rather than sitting next to a list that may be out of date
       setKeys(null);
       setKeysError(e.message);
     }
@@ -64,7 +63,7 @@ export default function ApiKeysPage() {
     setError("");
     try {
       await api(`/merchant/api-keys/${id}`, { method: "DELETE" });
-      // The key's Revoke button goes away, so focus moves to Create key once the dialog has gone
+      // close the dialog before moving focus to Create key
       flushSync(() => setRevoking(null));
       createButton.current?.focus();
       if (created?.id === id) setCreated(null);
@@ -72,7 +71,7 @@ export default function ApiKeysPage() {
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       setError(e.message);
-      // Revoked somewhere else since the list loaded
+      // 409 means it was already revoked elsewhere
       if (e.status === 409) load();
     } finally {
       setBusy(false);
@@ -229,7 +228,7 @@ export default function ApiKeysPage() {
   );
 }
 
-// The key is only in this response: the server stores a hash of it, so it can't be shown again
+// shown only once because the server stores a hash
 function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => void }) {
   const example = [
     `curl -X POST ${window.location.origin}/v1/payment-requests \\`,

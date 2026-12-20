@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AppShell, { type NavItem } from "@/components/AppShell";
 import AuthGuard from "@/components/AuthGuard";
 
-// A plain title here would stop the pages below from getting the root layout's "· payments-platform"
+// with a plain string, child pages lose the title suffix
 export const metadata: Metadata = {
   title: { default: "Overview", template: "%s · payments-platform" },
 };

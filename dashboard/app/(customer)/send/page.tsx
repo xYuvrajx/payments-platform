@@ -15,7 +15,6 @@ import styles from "./page.module.css";
 
 type Sent = { toUpiId: string; amountPaise: number };
 type Person = { upiId: string; name: string };
-// What the UPI ID box found: a person, why no one can be paid, or neither while it checks
 type Lookup = { query: string; person?: Person; problem?: string };
 
 export default function SendPage() {
@@ -36,16 +35,13 @@ export default function SendPage() {
 
   const text = to.trim();
   const upiId = fullUpiId(text);
-  // "aman", "aman@" and "aman@pay" are one wallet and share one lookup, so typing the rest of the ID keeps the match
+  // "aman", "aman@" and "aman@pay" share one lookup
   const query = upiId ?? text;
-  // A lookup for anything else is stale and stays hidden
   const found = lookup?.query === query ? lookup : null;
   const match = found?.person;
-  // The person the box found is already in the card above
   const others = recent.filter((person) => person.upiId !== match?.upiId);
   const amountPaise = parseRupees(amount);
 
-  // Money may have come in since the balance loaded, and amounts are checked against it. Recent people are only a shortcut
   useEffect(() => {
     reloadMe().catch(() => {});
     api<PassbookEntry[]>("/passbook")
@@ -53,7 +49,7 @@ export default function SendPage() {
       .catch(() => {});
   }, [reloadMe]);
 
-  // Waits for a pause in typing, so it looks up the ID you meant rather than every letter of it
+  // debounce the lookup
   useEffect(() => {
     if (query.length < 3) return;
     let current = true;
@@ -96,7 +92,7 @@ export default function SendPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    // Enter in the UPI ID box picks the person it found
+    // Enter in the UPI ID box picks the match
     if (!recipient) {
       if (match) choose(match);
       return;
@@ -114,7 +110,6 @@ export default function SendPage() {
     setBusy(true);
     try {
       const response = await api<Sent>("/transfers", { method: "POST", body: { toUpiId: recipient.upiId, amountPaise, pin }, idempotencyKey });
-      // The receipt waits for the new balance rather than show the old one; if it can't load, the receipt leaves it out
       const fresh = await reloadMe().catch(() => null);
       setSent({ ...response, balance: fresh?.balancePaise ?? null });
     } catch (e) {
@@ -260,7 +255,7 @@ function PersonCard({ person, label }: { person: Person; label?: string }) {
   );
 }
 
-// Checked before the server is asked, so no PIN try is spent on a transfer that can't happen
+// checked before sending so no PIN attempt is wasted
 function amountProblem(amountPaise: number | null, balancePaise: number) {
   if (amountPaise === null) return "Enter an amount in rupees, like 500 or 499.50";
   if (amountPaise < 100) return "The smallest amount is ₹1";
@@ -269,14 +264,13 @@ function amountProblem(amountPaise: number | null, balancePaise: number) {
   return null;
 }
 
-// "riya", or "riya@p" while it's typed, is short for riya@pay: every wallet here ends in @pay
+// "riya" or half-typed "riya@p" -> riya@pay
 function fullUpiId(text: string) {
   const [handle, domain = "pay", ...rest] = text.split("@");
   const valid = /^[a-z0-9.]{3,30}$/.test(handle) && "pay".startsWith(domain) && rest.length === 0;
   return valid ? `${handle}@pay` : null;
 }
 
-// People you sent money to or got money from, newest first
 function recentPeople(entries: PassbookEntry[]): Person[] {
   const people = new Map<string, Person>();
   for (const entry of entries) {

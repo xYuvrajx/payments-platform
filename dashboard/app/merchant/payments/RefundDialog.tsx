@@ -22,10 +22,9 @@ export default function RefundDialog({ payment, idempotencyKey, onClose, onRefun
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // showModal() gives focus trapping, Escape to close and the dimmed page behind for free
   useEffect(() => {
     dialog.current?.showModal();
-    // On a touch screen the keypad would cover the buttons, and the full amount is already filled in
+    // on touch screens, keep the keyboard from covering the buttons
     if (matchMedia("(pointer: coarse)").matches) dialog.current?.focus();
   }, []);
 
@@ -43,7 +42,7 @@ export default function RefundDialog({ payment, idempotencyKey, onClose, onRefun
     setError("");
     try {
       await api(`/merchant/payments/${payment.id}/refunds`, { method: "POST", body: { amountPaise }, idempotencyKey });
-      // Closing it before the page removes it puts focus back on the Refund button that opened it
+      // close first so focus returns to the Refund button
       dialog.current?.close();
       onRefunded(`Refunded ${formatPaise(amountPaise)} to ${payment.customerUpiId} for order ${payment.orderRef}`);
     } catch (e) {
@@ -63,11 +62,10 @@ export default function RefundDialog({ payment, idempotencyKey, onClose, onRefun
         if (busy) e.preventDefault();
       }}
       onKeyDown={(e) => {
-        // Chrome honours a cancelled close only once per click, so a second Escape would still close it mid-request
+        // Chrome still closes on a second Escape, even when busy
         if (busy && e.key === "Escape") e.preventDefault();
       }}
       onClick={(e) => {
-        // A click on the dialog element itself can only be on the backdrop (the padding is on .body)
         if (e.target === e.currentTarget && !busy) e.currentTarget.close();
       }}
       aria-labelledby="refund-title"

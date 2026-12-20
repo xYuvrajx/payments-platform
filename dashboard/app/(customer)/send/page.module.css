@@ -53,7 +53,6 @@
   color: var(--brand);
 }
 
-/* The hint or error under the box sits outside the label, so it needs the label's 14px to match the other fields */
 .lookup {
   display: flex;
   flex-direction: column;

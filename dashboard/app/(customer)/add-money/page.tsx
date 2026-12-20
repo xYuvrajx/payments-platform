@@ -25,7 +25,6 @@ export default function AddMoneyPage() {
   const amountPaise = parseRupees(amount);
   const valid = amountPaise !== null && amountPaise >= 100 && amountPaise <= 10_000_000;
 
-  // Money may have come in since the balance loaded, and "Balance now" should be what's there now
   useEffect(() => {
     reloadMe().catch(() => {});
   }, [reloadMe]);
@@ -50,7 +49,6 @@ export default function AddMoneyPage() {
     setBusy(true);
     try {
       await api("/wallet/add-money", { method: "POST", body: { amountPaise }, idempotencyKey });
-      // The done screen waits for the new balance rather than show the old one; if it can't load, the screen leaves it out
       const fresh = await reloadMe().catch(() => null);
       setAdded({ amountPaise, balance: fresh?.balancePaise ?? null });
     } catch (e) {

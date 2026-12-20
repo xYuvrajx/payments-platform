@@ -25,7 +25,7 @@ export type PaymentRequest = {
   createdAt: string;
 };
 
-// What /pay/{token} shows; forYou is false for a payment link nobody has paid yet
+// forYou is false for a payment link nobody has paid yet
 export type PayPage = {
   token: string;
   merchantName: string;

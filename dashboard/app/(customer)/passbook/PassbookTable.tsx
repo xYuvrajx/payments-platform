@@ -5,8 +5,7 @@ import styles from "./PassbookTable.module.css";
 
 type Props = { entries: PassbookEntry[]; show?: (entry: PassbookEntry) => boolean; showBalance?: boolean };
 
-// Entries come newest first, so a day's first entry holds its closing balance.
-// Days come from every entry, not just the shown ones, so that stays true under a filter
+// day balance comes from its newest entry, even if filtered out
 export default function PassbookTable({ entries, show = () => true, showBalance = false }: Props) {
   return (
     <table className={`table ${styles.table}`}>
@@ -70,7 +69,6 @@ function byDay(entries: PassbookEntry[]) {
   return days;
 }
 
-// The arrow and the sign already say which way the money went; this says who it was with and what for
 function describe(entry: PassbookEntry) {
   const time = formatTime(entry.createdAt);
   const parts = {

@@ -1,6 +1,5 @@
 import styles from "./Logo.module.css";
 
-// Two arrows going opposite ways: every payment is money out of one wallet and into another
 export default function Logo({ onBrand = false }: { onBrand?: boolean }) {
   return (
     <span className={styles.logo}>

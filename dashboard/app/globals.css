@@ -1,4 +1,3 @@
-/* White, one blue for actions, green only for money coming in */
 :root {
   --bg: #ffffff;
   --fill: #f2f4f9;
@@ -22,7 +21,6 @@
   --sans: var(--font-sans), system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Sizes: use these instead of new numbers */
   --page-gap: 24px;
   --group-gap: 12px;
   --field-gap: 18px;
@@ -41,7 +39,7 @@
   }
 }
 
-/* A fingertip needs 44px; a mouse pointer doesn't */
+/* touch screens need 44px tap targets */
 @media (pointer: coarse) {
   :root {
     --control-small: 44px;
@@ -55,7 +53,6 @@
 body {
   margin: 0;
   font: 16px/1.5 var(--sans);
-  /* Digits of equal width, so amounts line up in lists */
   font-variant-numeric: tabular-nums;
   background: var(--bg);
   color: var(--ink);
@@ -152,7 +149,6 @@ input[aria-invalid="true"]:focus-visible {
   outline-color: var(--error);
 }
 
-/* Drawn by us: native selects differ in height and look per browser */
 select {
   appearance: none;
   padding-right: 36px;
@@ -180,7 +176,7 @@ button {
   cursor: pointer;
 }
 
-/* Busy buttons use aria-disabled, not disabled: a disabled button drops keyboard focus */
+/* aria-disabled, not disabled, so busy buttons keep focus */
 button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
@@ -221,7 +217,7 @@ button.link {
   text-underline-offset: 3px;
 }
 
-/* Touch screens keep :hover after a tap, which would leave a tapped button dark */
+/* touch screens keep :hover after a tap */
 @media (hover: hover) {
   button:hover:not([aria-disabled="true"]) {
     background: var(--brand-hover);
@@ -250,7 +246,6 @@ button.link {
   }
 }
 
-/* A link that looks like a button: for actions that take you to another page */
 .button-link {
   display: inline-flex;
   align-items: center;
@@ -284,7 +279,7 @@ button.link {
   }
 }
 
-/* The same line height as a field's error, so swapping one for the other doesn't move the form */
+/* same line height as FieldError */
 .hint {
   font-size: 13px;
   font-weight: 400;
@@ -310,7 +305,6 @@ button.link {
   gap: var(--field-gap);
 }
 
-/* Two buttons side by side, equal widths; the main one goes on the right */
 .button-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -352,7 +346,7 @@ button.link {
     font-size: 14px;
   }
 
-  /* On a phone the tab bar has the same link */
+  /* the tab bar has this link on phones */
   .page-head > .button-link {
     display: none;
   }
@@ -367,7 +361,6 @@ button.link {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  /* Tables and toolbars inside lay out by the card's width, not the screen's */
   container-type: inline-size;
 }
 
@@ -379,7 +372,7 @@ button.link {
   gap: 8px 16px;
 }
 
-/* A 44px tap target that takes no more room than the text */
+/* 44px tap target that takes no extra room */
 .card-head a {
   padding: 10px 0;
   margin: -10px 0;
@@ -457,7 +450,7 @@ button.link {
   }
 }
 
-/* Tables are tables in a wide card; in a card under 600px each row becomes a small card, laid out by its page */
+/* in cards under 600px each page lays out its rows */
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -527,7 +520,6 @@ button.link {
 }
 
 @container (min-width: 600px) {
-  /* Rows with a button and rows without stay one height */
   .table:has(tbody button) td {
     height: calc(var(--control-small) + 28px);
   }
@@ -541,7 +533,6 @@ button.link {
   color: var(--muted);
 }
 
-/* A link split over two lines reads like two links */
 .empty a {
   white-space: nowrap;
 }

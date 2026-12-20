@@ -5,7 +5,7 @@
   max-width: var(--form-width);
 }
 
-/* The button lines up with the field, not with its label or the hint under it */
+/* line the button up with the input, not its label */
 .create button {
   align-self: start;
   margin-top: 27px;
@@ -76,7 +76,6 @@
   gap: var(--group-gap);
 }
 
-/* Wide enough for "Copy key" and "Copied", so the box beside it doesn't move */
 .keyRow button {
   min-width: 110px;
 }
@@ -143,7 +142,6 @@
   font-weight: 600;
 }
 
-/* POST and GET take the same room, so the paths line up */
 .method {
   display: inline-block;
   width: 5ch;
@@ -153,7 +151,6 @@
   white-space: nowrap;
 }
 
-/* Too narrow for the longest path beside its method, so every method goes above its path */
 @container (max-width: 320px) {
   .method {
     display: block;

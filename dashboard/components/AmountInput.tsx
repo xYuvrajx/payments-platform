@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import styles from "./AmountInput.module.css";
 
-// Rupees as the person types them ("499.50"); the page turns them into paise with parseRupees
 export default function AmountInput(props: Omit<ComponentProps<"input">, "type" | "inputMode">) {
   return (
     <span className={styles.box}>

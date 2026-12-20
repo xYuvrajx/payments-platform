@@ -21,11 +21,9 @@ export default function HomePage() {
   const [passbook, setPassbook] = useState<PassbookEntry[] | null>(null);
   const [passbookError, setPassbookError] = useState("");
   const now = useNow(30_000);
-  // A request that expires while the page is open drops out, and the next one takes its place
   const waiting = requests?.filter((request) => Date.parse(request.expiresAt) > now) ?? null;
   const balance = formatPaise(me.balancePaise);
 
-  // Each list loads on its own, so one failing doesn't hide the other
   useEffect(() => {
     api<PaymentRequest[]>("/payment-requests")
       .then(setRequests)
@@ -39,7 +37,7 @@ export default function HomePage() {
         if (!(e instanceof ApiError)) throw e;
         setPassbookError(e.message);
       });
-    // Paying a request or getting money changes the balance. If this fails, the one on screen stays
+    // the balance may have changed since it loaded
     reloadMe().catch(() => {});
   }, [reloadMe]);
 
@@ -55,7 +53,7 @@ export default function HomePage() {
             <p id="balance-title" className={styles.balanceLabel}>
               Wallet balance
             </p>
-            {/* Longer than ₹99,99,999.99 */}
+            {/* longer than Rs 99,99,999.99 */}
             <p className={balance.length > 13 ? `${styles.amount} ${styles.long}` : styles.amount}>{balance}</p>
           </div>
           <div className={styles.upi}>
@@ -99,7 +97,7 @@ export default function HomePage() {
               <p className="hint">When a shop asks you to pay, it shows up here.</p>
             </div>
           )}
-          {/* The three that expire soonest: the server sends them in that order */}
+          {/* server sorts by expiry, soonest first */}
           {waiting && waiting.length > 0 && <RequestList requests={waiting.slice(0, 3)} now={now} />}
         </section>
       </div>

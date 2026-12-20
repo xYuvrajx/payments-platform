@@ -22,7 +22,7 @@ type Overview = {
 export default function OverviewPage() {
   const { me, reloadMe } = useMe();
   const [overview, setOverview] = useState<Overview | null>(null);
-  // isWaiting() reads the clock, so this re-renders the page for requests that expire while it's open
+  // re-render every 30s as waiting requests expire
   useNow(30_000);
   const [error, setError] = useState("");
 
@@ -38,14 +38,13 @@ export default function OverviewPage() {
         if (!(e instanceof ApiError)) throw e;
         setError(e.message);
       });
-    // Money may have come in since the balance loaded. If this fails, the one on screen stays
+    // refresh the balance but keep the old one on failure
     reloadMe().catch(() => {});
   }, [reloadMe]);
 
   const waiting = overview?.payments.filter(isWaiting) ?? [];
   const waitingTotal = waiting.reduce((total, payment) => total + payment.amountPaise, 0);
   const failed = overview?.deliveries.filter((delivery) => delivery.status === "DEAD").length ?? 0;
-  // While loading it holds the skeleton; a shop with no payments gets the checklist instead
   const showLatest = overview ? overview.payments.length > 0 : !error;
 
   return (
@@ -108,7 +107,6 @@ export default function OverviewPage() {
   );
 }
 
-// What a new shop does first; the card goes away with the first payment
 function SetUp({ overview }: { overview: Overview }) {
   const steps = [
     {

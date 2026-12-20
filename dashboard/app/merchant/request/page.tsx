@@ -49,7 +49,6 @@ export default function RequestPaymentPage() {
       amountInput.current?.focus();
       return;
     }
-    // A link has no customer: anyone who opens it can pay, once
     const customerUpiId = target === "link" ? null : customer.includes("@") ? customer.trim() : `${customer.trim()}@pay`;
 
     setBusy(true);
@@ -58,7 +57,7 @@ export default function RequestPaymentPage() {
       setCreated(await api<PaymentRequest>("/merchant/payment-links", { method: "POST", body, idempotencyKey }));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      // Only the customer lookup answers 404, so the message belongs under the UPI ID
+      // 404 means the customer's UPI ID wasn't found
       const errors = e.status === 404 ? { customerUpiId: e.message } : e.fieldErrors;
       setFieldErrors(errors);
       setError(Object.keys(errors).length > 0 ? "" : e.message);
@@ -180,7 +179,6 @@ function Created({ payment, onAnother }: { payment: PaymentRequest; onAnother: (
         <p className="hint">{payment.customerUpiId ? "It's on their home screen. You can also send them this link:" : "Send this link to whoever should pay:"}</p>
         <div className={styles.linkRow}>
           <span className={styles.link}>{link}</span>
-          {/* Copying is the next step for a link, so it's the blue button; a customer already has the request */}
           <CopyButton text={link} label="Copy link" className={payment.customerUpiId ? "secondary" : ""} />
           {canShare && (
             <button type="button" className="secondary" onClick={() => navigator.share({ title: `Pay ${formatPaise(payment.amountPaise)}`, url: link }).catch(() => {})}>
@@ -199,7 +197,7 @@ function Created({ payment, onAnother }: { payment: PaymentRequest; onAnother: (
   );
 }
 
-// The server's own limits; its message would be a bare "must be at most ₹1,00,000"
+// same limits as the server
 function amountProblem(amountPaise: number | null) {
   if (amountPaise === null) return "Enter an amount in rupees, like 500 or 499.50";
   if (amountPaise < 100) return "The smallest amount is ₹1";

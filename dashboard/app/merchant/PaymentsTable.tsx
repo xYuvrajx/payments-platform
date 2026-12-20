@@ -7,7 +7,6 @@ import { isWaiting, payLink, paymentStatus } from "@/lib/payments";
 import type { PaymentRequest } from "@/lib/types";
 import styles from "./PaymentsTable.module.css";
 
-// With onRefund it's the full list: waiting requests get a link to copy, paid ones a Refund button
 export default function PaymentsTable({ payments, onRefund }: { payments: PaymentRequest[]; onRefund?: (payment: PaymentRequest) => void }) {
   return (
     <table className={`table ${styles.table}`}>

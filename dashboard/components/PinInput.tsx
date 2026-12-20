@@ -3,8 +3,7 @@ import styles from "./PinInput.module.css";
 
 type Props = Omit<ComponentProps<"input">, "type" | "value"> & { value: string };
 
-// Four boxes drawn over one invisible text input. A password input would make the browser
-// treat the form as a login and fill in a saved email and password
+// type=password would make browsers autofill a saved login
 export default function PinInput({ value, ...props }: Props) {
   return (
     <span className={styles.pin}>

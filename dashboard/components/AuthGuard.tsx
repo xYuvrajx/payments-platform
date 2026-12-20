@@ -23,7 +23,6 @@ export function homeFor(role: Role) {
   return role === "MERCHANT" ? "/merchant" : "/home";
 }
 
-// Lets a page in only with a token for the right kind of account; a merchant on /home goes to /merchant
 export default function AuthGuard({ role, children }: { role: Role; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -35,12 +34,12 @@ export default function AuthGuard({ role, children }: { role: Role; children: Re
   const reloadMe = useCallback(async () => {
     const reload = ++lastReload.current;
     const fresh = await api<Me>("/me");
-    // Only the latest reload sets it, so a slow older answer can't bring back an old balance
+    // ignore a slow response from an older reload
     if (reload === lastReload.current) setMe(fresh);
     return fresh;
   }, []);
 
-  // Once per area, not per page: moving between pages inside it doesn't need /me again, so pathname isn't a dependency
+  // pathname left out of deps so /me loads once, not per page
   useEffect(() => {
     if (!hasToken()) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
@@ -57,7 +56,7 @@ export default function AuthGuard({ role, children }: { role: Role; children: Re
         setError(e.message);
       });
 
-    // Another tab changed the token this one uses: removed means logged out there, so here too
+    // login or logout in another tab
     const onStorage = (event: StorageEvent) => {
       if (event.key !== TOKEN_KEY) return;
       if (event.newValue === null) window.location.replace("/login");

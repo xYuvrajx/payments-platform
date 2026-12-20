@@ -24,7 +24,6 @@
   font-weight: 400;
 }
 
-/* A thin grey 0 and ₹ until there's an amount, so an empty field doesn't read as ₹0 typed in */
 .box:has(.input:placeholder-shown) .rupee {
   color: var(--muted);
 }

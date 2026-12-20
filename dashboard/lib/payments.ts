@@ -1,7 +1,7 @@
 import type { Tone } from "@/components/Badge";
 import type { PaymentRequest } from "./types";
 
-// A request still waiting after its expiry time is expired, even before the expiry job marks it
+// expired once past expiresAt, even before the expiry job runs
 export function isWaiting(payment: PaymentRequest) {
   return payment.status === "PENDING" && new Date(payment.expiresAt).getTime() > Date.now();
 }
@@ -15,7 +15,6 @@ export function paymentStatus(payment: PaymentRequest): { label: string; tone: T
   return { label: "Expired", tone: "muted" };
 }
 
-// Only called after the page has loaded in the browser, where window exists
 export function payLink(token: string) {
   return `${window.location.origin}/pay/${token}`;
 }

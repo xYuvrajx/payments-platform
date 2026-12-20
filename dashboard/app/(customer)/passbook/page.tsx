@@ -9,7 +9,7 @@ import styles from "./page.module.css";
 
 type Filter = "all" | "in" | "out";
 
-// The server sends at most this many, newest first
+// the server sends at most this many, newest first
 const PASSBOOK_SIZE = 50;
 
 const FILTERS: { value: Filter; label: string; matches: (entry: PassbookEntry) => boolean }[] = [
@@ -36,7 +36,6 @@ export default function PassbookPage() {
     load();
   }, [load]);
 
-  // The skeleton shows again while it loads, so the button visibly does something
   function retry() {
     setError("");
     load();

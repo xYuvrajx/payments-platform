@@ -18,7 +18,7 @@
   display: none;
 }
 
-/* Flex on a wrapper, not the cell: a flex cell stops being a table cell, and its border breaks off from the row's */
+/* a flex td would break the table layout */
 .who {
   display: flex;
   align-items: center;
@@ -59,7 +59,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Each part stays whole ("11:52 am", "Order #BD-2207"), so a narrow screen wraps between parts */
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -69,7 +68,7 @@
   color: var(--muted);
 }
 
-/* Each part brings its own dot; a part that starts a line pushes its dot past the left edge, where it's clipped */
+/* the dot sits in the gap, clipped at the left edge */
 .meta span {
   margin-left: -0.8em;
   overflow: hidden;
@@ -99,7 +98,6 @@
   color: var(--in);
 }
 
-/* In a narrow card: the amount sits beside the details, and each day's header carries the balance instead of every row */
 @container (max-width: 599px) {
   .table .day {
     padding: 16px 0 6px;
@@ -127,7 +125,6 @@
   .table tbody tr {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "details amount";
-    /* As tall as a row in the wide table */
     padding: 14px 0;
   }
 

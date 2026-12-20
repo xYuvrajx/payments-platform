@@ -32,7 +32,6 @@ export default function PayPage() {
   const [declineError, setDeclineError] = useState("");
   const [paid, setPaid] = useState(false);
   const [balanceLeft, setBalanceLeft] = useState<number | null>(null);
-  // Ticks the countdown, and takes the Pay button away the moment time is up
   const now = useNow(1000);
   const pinInput = useRef<HTMLInputElement>(null);
 
@@ -45,7 +44,6 @@ export default function PayPage() {
     }
   }, [token]);
 
-  // Money may have come in since the balance loaded, and the amount is checked against it
   useEffect(() => {
     load();
     reloadMe().catch(() => {});
@@ -58,7 +56,6 @@ export default function PayPage() {
     setError("");
     try {
       await api(`/pay/${token}/approve`, { method: "POST", body: { pin }, idempotencyKey });
-      // The done screen waits for the new balance rather than show the old one; if it can't load, the screen leaves it out
       const fresh = await reloadMe().catch(() => null);
       setBalanceLeft(fresh?.balancePaise ?? null);
       setPaid(true);
@@ -66,7 +63,7 @@ export default function PayPage() {
       setPin("");
       pinInput.current?.focus();
       if (!(e instanceof ApiError)) throw e;
-      // Paid, declined or expired since the page loaded, maybe in another tab: show it as it is now
+      // paid, declined or expired since the page loaded
       const stale = e.status === 404 || e.status === 409;
       if (stale) load();
       else setError(e.fieldErrors.pin ?? e.message);
@@ -114,7 +111,6 @@ export default function PayPage() {
     );
   }
 
-  // A card frame shaped like the real one, so the page doesn't jump when it arrives
   if (!payment) {
     return (
       <section className={`card ${styles.checkout}`} aria-busy="true">
@@ -232,7 +228,6 @@ export default function PayPage() {
   );
 }
 
-// "23 h 52 min" ("22 h" on the hour), "52 min", then minutes and seconds in the last ten minutes
 function countdown(secondsLeft: number) {
   const minutes = Math.floor(secondsLeft / 60);
   const hours = Math.floor(minutes / 60);

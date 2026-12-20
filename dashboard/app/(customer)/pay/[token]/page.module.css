@@ -1,4 +1,3 @@
-/* A checkout: one centred card in three groups, the same on a phone and a laptop */
 .checkout {
   gap: 24px;
   width: 100%;
@@ -12,7 +11,7 @@
   }
 }
 
-/* Nearer the middle of tall screens; on short ones like a 650px laptop it stays at the top */
+/* centre the card on tall screens */
 @media (min-width: 960px) {
   .checkout {
     margin-top: max(0px, calc(50vh - 340px));

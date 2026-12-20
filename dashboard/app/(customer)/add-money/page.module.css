@@ -15,7 +15,7 @@
 }
 
 @media (hover: hover) {
-  /* Stays marked under the pointer: the global hover would grey the border */
+  /* override the global hover border */
   .chips button[aria-pressed="true"]:hover:not([aria-disabled="true"]) {
     border-color: var(--brand);
   }

@@ -26,11 +26,11 @@ export default function PaymentsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [refunding, setRefunding] = useState<PaymentRequest | null>(null);
-  // One key per payment until a refund of it goes through: retrying after a lost answer, even from a reopened dialog, can't refund twice
+  // one key per payment so a retry can't refund twice
   const [refundKeys, setRefundKeys] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  // isWaiting() reads the clock, so this re-renders the page for requests that expire while it's open
+  // re-render every 30s as waiting requests expire
   useNow(30_000);
 
   const lastLoad = useRef(0);
@@ -39,7 +39,7 @@ export default function PaymentsPage() {
     const thisLoad = ++lastLoad.current;
     try {
       const fresh = await api<PaymentRequest[]>("/merchant/payments");
-      // Only the latest load counts, so a slow answer from before a later refund can't bring back old amounts
+      // ignore responses from older loads
       if (thisLoad !== lastLoad.current) return;
       setPayments(fresh);
       setError("");
@@ -50,12 +50,11 @@ export default function PaymentsPage() {
   }, []);
 
   useEffect(() => {
-    // The overview's "Waiting to be paid" figure links here with ?show=waiting
+    // the overview links here with ?show=waiting
     if (new URLSearchParams(window.location.search).get("show") === "waiting") setFilter("waiting");
     load();
   }, [load]);
 
-  // The refund message goes after 4 seconds; a newer one restarts the clock
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 4000);
@@ -74,7 +73,6 @@ export default function PaymentsPage() {
     load();
   }
 
-  // The skeleton shows again while it loads, so the button visibly does something
   function retry() {
     setError("");
     load();

@@ -11,7 +11,7 @@ export default function CopyButton({ text, label = "Copy", className = "secondar
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard needs https; the text is on screen to copy by hand
+      // clipboard needs https, user can copy by hand
     }
   }
 

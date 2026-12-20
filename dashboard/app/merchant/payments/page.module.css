@@ -41,7 +41,7 @@
   }
 }
 
-/* One row of chips you can swipe, running to the card's edges; the 4px keeps focus rings visible */
+/* 4px room so the scrolling row doesn't clip focus rings */
 @container (max-width: 599px) {
   .tools :global(.chips) {
     flex-wrap: nowrap;
@@ -56,23 +56,20 @@
   }
 }
 
-/* Striped into rows, so it looks like the list that replaces it */
 .loading {
   height: 266px;
   mask: repeating-linear-gradient(#000 0 56px, transparent 56px 70px);
 }
 
-/* Breaks after the full stop, where balancing would split the first sentence */
 .noMatch {
   text-wrap: wrap;
 }
 
-/* As big as the sentence it sits in */
 .showAll {
   font-size: inherit;
 }
 
-/* Where the merchant is looking, even when scrolled; above the tab bar, and centred on a tablet */
+/* above the mobile tab bar */
 .toast {
   position: fixed;
   z-index: 20;

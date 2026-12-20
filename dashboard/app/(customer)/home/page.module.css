@@ -1,4 +1,3 @@
-/* One column on phones and tablets: the blue header, the shortcuts, then what's waiting */
 .top {
   display: grid;
   gap: var(--page-gap);
@@ -15,8 +14,7 @@
   border-radius: var(--radius-card);
 }
 
-/* Below 960px the header runs on from the blue top bar to both edges of the screen,
-   while its text stays in line with the page. The shell trims the blue at the screen's edges */
+/* full-width blue band behind the header */
 @media (max-width: 959px) {
   .hero {
     position: relative;
@@ -44,7 +42,7 @@
   font-size: 21px;
 }
 
-/* Smaller in a narrow header or for a long balance, instead of breaking inside the number */
+/* shrinks so the balance stays on one line */
 .amount {
   font-size: min(36px, 14cqi);
   font-weight: 600;
@@ -57,7 +55,6 @@
   font-size: min(32px, 11cqi);
 }
 
-/* When the header is taller than it needs, the extra goes above this row */
 .upi {
   display: flex;
   justify-content: space-between;
@@ -86,7 +83,7 @@
   }
 }
 
-/* The usual blue focus ring wouldn't show on blue */
+/* the blue focus ring won't show on blue */
 .copy:focus-visible {
   outline-color: var(--bg);
 }
@@ -121,8 +118,6 @@
   }
 }
 
-/* With the sidebar: the header and its shortcuts on the left, what's waiting beside them.
-   The header takes any extra height, so the shortcuts stay their own size */
 @media (min-width: 960px) {
   .top {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -135,7 +130,6 @@
   }
 }
 
-/* Rows have padding of their own, so they sit closer to the title than a notice does */
 .requests {
   gap: 8px;
 }

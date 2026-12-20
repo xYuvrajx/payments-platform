@@ -14,7 +14,6 @@ type Props = {
   onClose: () => void;
 };
 
-// For actions that can't be undone; showModal() gives focus trapping, Escape and the dimmed page for free
 export default function ConfirmDialog({ title, children, cancelLabel, confirmLabel, busy, error, onConfirm, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -31,11 +30,10 @@ export default function ConfirmDialog({ title, children, cancelLabel, confirmLab
         if (busy) e.preventDefault();
       }}
       onKeyDown={(e) => {
-        // Chrome honours a cancelled close only once per click, so a second Escape would still close it mid-request
+        // Chrome closes on a second Escape even with onCancel
         if (busy && e.key === "Escape") e.preventDefault();
       }}
       onClick={(e) => {
-        // A click on the dialog element itself can only be on the backdrop (the padding is on .body)
         if (e.target === e.currentTarget && !busy) e.currentTarget.close();
       }}
       aria-labelledby="confirm-title"

@@ -1,4 +1,4 @@
-/* Who pays: two radio buttons drawn as cards */
+/* radio buttons styled as cards */
 .target {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -44,7 +44,6 @@
   border-color: var(--brand);
 }
 
-/* The ring goes round the whole card, and only for keyboard users */
 .target input:focus-visible {
   outline: none;
 }
@@ -81,7 +80,6 @@
   text-wrap: balance;
 }
 
-/* 12 across, like the button row under it, so the halves line up on phones */
 .linkRow {
   display: flex;
   flex-wrap: wrap;
@@ -112,7 +110,6 @@
     flex-basis: 0;
   }
 
-  /* One width for Copy link, Copied and Share, so nothing moves when the link is copied */
   .linkRow button {
     flex: none;
     min-width: 104px;

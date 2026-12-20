@@ -38,8 +38,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    // Only a path on this site: an outside address here would make the login page an open redirect.
-    // Kept only if the URL parser gives it back unchanged: "/\evil.com" and "/.//evil.com" both end up on another site
+    // block open redirects, including tricks like /\evil.com
     const wanted = params.get("next");
     const target = wanted && URL.canParse(wanted, window.location.origin) ? new URL(wanted, window.location.origin) : null;
     const safeNext = target?.pathname === wanted ? wanted : null;
@@ -60,7 +59,7 @@ export default function LoginPage() {
     setError("");
     setFieldErrors({});
 
-    // On success busy stays on until the next page replaces this one, so a second click can't send it again
+    // stay busy on success so it can't be sent twice
     try {
       const { path, body } = authCall();
       const response = await api<{ token: string }>(path, { method: "POST", body });
@@ -81,7 +80,7 @@ export default function LoginPage() {
     return { path: "/auth/signup", body: { name, email, password, upiHandle, pin } };
   }
 
-  // The second click of a double-click would switch straight back
+  // ignore the second click of a double-click
   function switchMode(event: MouseEvent) {
     if (busy || event.detail > 1) return;
     setMode(isLogin ? "signup" : "login");
@@ -99,7 +98,6 @@ export default function LoginPage() {
           <p className={styles.tagline}>Pay anyone with a UPI ID.</p>
           <p className={styles.sub}>Approve shop payments with your 4-digit PIN, and see every rupee in your passbook.</p>
 
-          {/* On a pay link the sample request would read as the real one */}
           {!payLink && (
             <div className={styles.preview} aria-hidden="true">
               <div className={styles.request}>
@@ -133,7 +131,6 @@ export default function LoginPage() {
         <form className={styles.form} onSubmit={handleSubmit} onKeyDown={ignoreHeldEnter}>
           <div className={styles.heading}>
             <h1>{isLogin ? "Log in" : isBusiness ? "Create a business account" : "Create your wallet"}</h1>
-            {/* Up here, not under the button: switching to sign-up grows the form, which would move the submit button under the pointer */}
             <p className={styles.switch}>
               {isLogin ? "New here? " : "Already have an account? "}
               <button type="button" className="link" aria-disabled={busy} onClick={switchMode}>

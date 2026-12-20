@@ -4,7 +4,6 @@ import { formatPaise } from "@/lib/money";
 import type { PaymentRequest } from "@/lib/types";
 import styles from "./RequestList.module.css";
 
-// Paying happens on the request's own page, the same one a shared payment link opens
 export default function RequestList({ requests, now }: { requests: PaymentRequest[]; now: number }) {
   return (
     <ul className={styles.list}>

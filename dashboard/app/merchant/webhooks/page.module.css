@@ -4,14 +4,13 @@
   gap: var(--group-gap);
 }
 
-/* One right edge for the card's blocks, wide enough for a shown secret and its three buttons on one line */
 .urlForm,
 .offNotice,
 .secretField {
   max-width: 760px;
 }
 
-/* The button lines up with the field, not with its label or the hint under it */
+/* line the button up with the input, not its label */
 .urlForm button {
   align-self: start;
   margin-top: 27px;
@@ -37,7 +36,6 @@
   font-size: 14px;
 }
 
-/* Keep t + "." + body in one piece when the hint wraps */
 .secretField p code {
   white-space: nowrap;
 }
@@ -49,7 +47,6 @@
   gap: 8px;
 }
 
-/* Show/Hide and Copy/Copied keep one width, so the row doesn't jump */
 .secretRow button {
   min-width: 88px;
 }
@@ -85,7 +82,6 @@
   margin-top: 2px;
 }
 
-/* Room for a short ref like #M-3000: the status column takes the spare width, so it would break at its hyphen */
 .order {
   min-width: 7em;
   overflow-wrap: anywhere;
@@ -95,7 +91,7 @@
   white-space: nowrap;
 }
 
-/* Two lines at most; the whole error is in the tooltip */
+/* 2 lines max, full error in the tooltip */
 .status :global(.hint) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -143,7 +139,7 @@
     text-align: right;
   }
 
-  /* Chrome drops the clamp's ellipsis on right-aligned text, so the hint is left-aligned and pushed right */
+  /* Chrome drops the clamp ellipsis on right-aligned text */
   .status :global(.hint) {
     width: fit-content;
     margin-left: auto;
@@ -160,7 +156,6 @@
     justify-self: end;
   }
 
-  /* The ghost button's text, not its invisible box, lines up with the badges above it */
   .actions :global(.ghost) {
     margin-right: -12px;
   }

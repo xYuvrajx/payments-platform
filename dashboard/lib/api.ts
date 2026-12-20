@@ -21,8 +21,7 @@ export function saveToken(token: string) {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
-// replace() keeps the logged-in page out of history, so Back doesn't bounce off the login page.
-// After an expired session, logging in again brings the person back to the page they were on
+// replace() so Back doesn't return to the logged-in page
 export function logout(reason?: "expired") {
   localStorage.removeItem(TOKEN_KEY);
   const next = encodeURIComponent(window.location.pathname);
@@ -40,7 +39,7 @@ type Options = {
 };
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
-  // Login answers 401 for a wrong password; that must show as an error, not log you out
+  // a 401 from /auth/ means wrong password, not expired session
   const isAuthCall = path.startsWith("/auth/");
   const method = options.method ?? "GET";
 
@@ -63,7 +62,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 
   if (response.status === 401 && !isAuthCall) {
     logout("expired");
-    // The browser is already leaving for the login page; an error here would only flash on this one
+    // never resolve so no error flashes before the redirect
     return new Promise<T>(() => {});
   }
 
@@ -71,7 +70,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const data = isJson ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
-    // A plain-text 5xx comes from the dashboard's proxy when payments-server is down
+    // a plain-text 5xx means the Next proxy can't reach payments-server
     const proxyFailed = !isJson && response.status >= 500;
     const message = proxyFailed ? UNREACHABLE : (data?.detail ?? `Request failed (HTTP ${response.status})`);
     throw new ApiError(response.status, message, data?.errors);

@@ -1,4 +1,4 @@
-/* 48px boxes where there's room; in a narrow column (sign-up on a small phone) they share what there is */
+/* four 48px boxes and three 10px gaps */
 .pin {
   position: relative;
   display: grid;
@@ -7,7 +7,7 @@
   width: min(222px, 100%);
 }
 
-/* Invisible, over the boxes; a tap lands on the label, which focuses it without putting the caret between digits */
+/* taps go to the label so the caret can't land between digits */
 .input {
   position: absolute;
   inset: 0;
@@ -50,7 +50,7 @@
   outline-color: var(--error);
 }
 
-/* High-contrast mode paints every background the page colour, which would hide the dots */
+/* high contrast mode would hide the dots */
 @media (forced-colors: active) {
   .box[data-filled="true"]::after {
     background: CanvasText;

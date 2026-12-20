@@ -35,13 +35,11 @@ export default function WebhooksPage() {
       setDeliveries(await api<WebhookDelivery[]>("/merchant/webhook-deliveries"));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      // The error takes the list's place, rather than sitting next to a list that may be out of date
       setDeliveries(null);
       setDeliveriesError(e.message);
     }
   }, []);
 
-  // Its own error, so a later action's clean slate can't hide that the settings never loaded
   const loadSettings = useCallback(async () => {
     setSettingsError("");
     try {
@@ -77,7 +75,7 @@ export default function WebhooksPage() {
 
   async function saveUrl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Saving before the settings load would let their late answer put the old URL back
+    // a late settings load would put the old URL back
     if (busy || !settings) return;
     setBusy(true);
     setNotice("");
@@ -100,7 +98,7 @@ export default function WebhooksPage() {
       setSettings(await api<WebhookSettings>("/merchant/webhook/secret", { method: "POST" }));
       setShowSecret(true);
       setNotice("New signing secret made. Put it on your server: deliveries are signed with it from now on.");
-      // The dialog has to be gone before the Rotate button behind it can take focus back
+      // the dialog must be gone before Rotate can take focus
       flushSync(() => setConfirmingRotate(false));
       rotateButton.current?.focus();
     });
@@ -111,7 +109,7 @@ export default function WebhooksPage() {
       const pressed = document.activeElement;
       await api(`/merchant/webhook-deliveries/${delivery.id}/replay`, { method: "POST" });
       await loadDeliveries();
-      // A pending delivery has no Replay button, so the one pressed is about to go. Unless focus has moved on, Refresh takes it
+      // the pressed button goes away, so move focus to Refresh
       if (document.activeElement === pressed) refreshButton.current?.focus();
     });
   }
@@ -122,7 +120,6 @@ export default function WebhooksPage() {
       const { replayedCount } = await api<{ replayedCount: number }>("/merchant/webhook-deliveries/replay-failed", { method: "POST" });
       setDeliveriesNotice(replayedCount === 1 ? "Sending 1 failed delivery again." : `Sending ${replayedCount} failed deliveries again.`);
       await loadDeliveries();
-      // Replay N failed goes away once nothing has failed. Unless focus has moved on, Refresh takes it
       if (document.activeElement === pressed) refreshButton.current?.focus();
     });
   }
@@ -264,7 +261,7 @@ export default function WebhooksPage() {
                     </td>
                     <td className={styles.order}>
                       {delivery.orderRef}{" "}
-                      {/* A refund's event carries the payment's amount, not the refund's, so it would read as a full refund */}
+                      {/* refund events carry the payment amount, not the refund's */}
                       {delivery.amountPaise !== null && delivery.eventType !== "payment.refunded" && <span className="hint">{formatPaise(delivery.amountPaise)}</span>}
                     </td>
                     <td className={styles.status}>

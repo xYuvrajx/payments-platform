@@ -1,4 +1,3 @@
-/* Shown when the first /me call fails, e.g. while payments-server is down */
 .failed {
   display: flex;
   flex-direction: column;

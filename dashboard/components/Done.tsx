@@ -4,7 +4,6 @@ import styles from "./Done.module.css";
 
 type Props = { amount: string; title: string; detail?: string; children: ReactNode };
 
-// What a form turns into once it worked: how much, what happened, and where to go next
 export default function Done({ amount, title, detail, children }: Props) {
   return (
     <div className={styles.done} role="status">

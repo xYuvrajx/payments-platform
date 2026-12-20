@@ -16,16 +16,14 @@ export type NavItem = {
   icon: IconName;
 };
 
-// A sidebar on wide screens; on phones and tablets a top bar and a tab bar at the bottom
 export default function AppShell({ nav, children }: { nav: NavItem[]; children: ReactNode }) {
   const pathname = usePathname();
   const { me } = useMe();
 
-  // The longest matching link wins, so /merchant/payments doesn't also light up /merchant
+  // longest href wins since /merchant also matches /merchant/payments
   const current = nav
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
-  // Home opens with a blue header, and on phones the top bar turns blue to run into it
   const blueTopBar = pathname === "/home";
 
   return (
@@ -86,8 +84,7 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
   );
 }
 
-// Focuses main instead of jumping to #main, which would hide the title under the top bar and add a history entry the router ignores.
-// Main can take focus only until focus leaves it, so a later click inside it doesn't send the next Tab back to the top
+// a plain #main jump hides the title under the sticky top bar
 function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   const main = document.getElementById("main")!;
