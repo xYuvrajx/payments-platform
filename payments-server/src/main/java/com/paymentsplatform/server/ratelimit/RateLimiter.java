@@ -21,6 +21,13 @@ public class RateLimiter {
         this.redis = redis;
     }
 
+    // Every /api and /v1 request, before it's authenticated: 30 a second from one client and 200 a second in all.
+    // The client's own bucket goes first, so one client's flood can't use up everyone's share
+    public void checkRequest(String clientAddress) {
+        take("client:" + clientAddress, 30, 30);
+        take("global", 200, 200);
+    }
+
     public void checkApiKey(Long apiKeyId) {
         take("api-key:" + apiKeyId, 20, 10);
     }

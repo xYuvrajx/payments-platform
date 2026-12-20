@@ -2,6 +2,7 @@ package com.paymentsplatform.server.config;
 
 import com.paymentsplatform.server.merchant.ApiKeyFilter;
 import com.paymentsplatform.server.merchant.ApiKeyService;
+import com.paymentsplatform.server.ratelimit.GlobalRateLimitFilter;
 import com.paymentsplatform.server.ratelimit.RateLimitFilter;
 import com.paymentsplatform.server.ratelimit.RateLimiter;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,6 +25,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -41,6 +43,8 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.authorizeHttpRequests(rules -> rules.anyRequest().authenticated());
+        // Ahead of any authentication, so a flood is turned away before the API key lookup reaches Postgres
+        http.addFilterAfter(new GlobalRateLimitFilter(rateLimiter, exceptionResolver), HeaderWriterFilter.class);
         http.addFilterBefore(new ApiKeyFilter(apiKeyService), AnonymousAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimiter, exceptionResolver), ApiKeyFilter.class);
         http.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized(exceptionResolver, "Missing, invalid or revoked API key")));
@@ -49,12 +53,13 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain securityFilterChain(HttpSecurity http, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimiter rateLimiter, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.authorizeHttpRequests(rules -> rules
                 .requestMatchers("/api/auth/**").permitAll()
                 .anyRequest().authenticated());
+        http.addFilterAfter(new GlobalRateLimitFilter(rateLimiter, exceptionResolver), HeaderWriterFilter.class);
         http.oauth2ResourceServer(server -> {
             server.jwt(Customizer.withDefaults());
             server.authenticationEntryPoint(unauthorized(exceptionResolver, "Missing, invalid or expired login token"));

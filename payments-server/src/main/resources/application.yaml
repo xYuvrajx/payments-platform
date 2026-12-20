@@ -31,5 +31,9 @@ spring:
       # an amount of 499.5 paise is a 400, not quietly rounded
       accept-float-as-int: false
 
+server:
+  # Tomcat uses X-Forwarded-For to get the client's IP from trusted proxies.
+  forward-headers-strategy: native
+
 jwt:
   secret: ${JWT_SECRET}
