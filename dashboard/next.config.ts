@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const serverUrl = process.env.PAYMENTS_SERVER_URL ?? "http://localhost:8080";
+const serverUrl = process.env.PAYMENTS_SERVER_URL ?? "http://localhost:8092";
 
 const nextConfig: NextConfig = {
   // stop next dev from writing an AGENTS.md here
