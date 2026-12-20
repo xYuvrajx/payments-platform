@@ -2,7 +2,7 @@
 
 A UPI-style wallet and payments platform. Customers pay each other and merchants, merchants refund and get signed webhooks, and every movement of money goes through a double-entry ledger.
 
-![A customer logs in, sends ₹250 to a UPI ID, approves a ₹180 request from a shop with her PIN and checks her passbook. The shop then refunds ₹50 of the order.](docs/demo.gif)
+![On the live site, Yuvraj Chaudhari logs in, sends ₹250 to a UPI ID, approves a ₹180 shop request with a PIN and opens the passbook. The shop then logs in and refunds ₹50 of that order.](docs/demo.gif)
 
 ## What it does
 
