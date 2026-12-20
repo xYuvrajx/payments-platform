@@ -85,5 +85,5 @@ public class WebhookSender {
         }
     }
 
-    record WebhookBody(String id, String type, Instant createdAt, JsonNode data) { }
+    public record WebhookBody(String id, String type, Instant createdAt, JsonNode data) { }
 }

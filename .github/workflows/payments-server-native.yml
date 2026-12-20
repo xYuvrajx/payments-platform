@@ -1,0 +1,49 @@
+name: payments-server-native
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - payments-server/**
+      - pom.xml
+      - .mvn/**
+      - .github/workflows/payments-server-native.yml
+  workflow_dispatch:
+
+concurrency:
+  group: payments-server-native
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # binary must match the VM's glibc
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          cache: maven
+      - name: Download Maven
+        run: for i in 1 2 3 4 5; do ./mvnw -q -v > /dev/null && exit 0; echo "attempt $i failed, retrying"; sleep $((i * 15)); done; exit 1
+      - run: ./mvnw -B -pl payments-server -Pnative -DskipTests native:compile
+      - uses: actions/upload-artifact@v7
+        with:
+          name: payments-server
+          path: payments-server/target/payments-server
+          retention-days: 7
+
+      # install script rolls back if the binary won't start
+      - name: Deploy to the VM
+        if: github.ref == 'refs/heads/main'
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/vm_key
+          chmod 600 ~/.ssh/vm_key
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          gzip -c payments-server/target/payments-server |
+            ssh -i ~/.ssh/vm_key -o BatchMode=yes ubuntu@92.4.94.120 'sudo /usr/local/sbin/payments-server-install'
