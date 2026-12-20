@@ -40,8 +40,7 @@ public class AccountRepository {
         return jdbc.sql("SELECT id FROM accounts WHERE system_type = ?").param(systemType.name()).query(Long.class).single();
     }
 
-    // Locks in id order, so two transfers between the same wallets can't deadlock.
-    // System accounts are never locked: they keep no stored balance.
+    // lock in id order to avoid deadlocks
     public List<Account> lockWallets(List<Long> ids) {
         return jdbc.sql("SELECT * FROM accounts WHERE id IN (:ids) AND system_type IS NULL ORDER BY id FOR UPDATE")
                 .param("ids", ids)

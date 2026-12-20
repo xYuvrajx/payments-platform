@@ -43,7 +43,7 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.authorizeHttpRequests(rules -> rules.anyRequest().authenticated());
-        // Ahead of any authentication, so a flood is turned away before the API key lookup reaches Postgres
+        // rate limit before the API key lookup hits Postgres
         http.addFilterAfter(new GlobalRateLimitFilter(rateLimiter, exceptionResolver), HeaderWriterFilter.class);
         http.addFilterBefore(new ApiKeyFilter(apiKeyService), AnonymousAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimiter, exceptionResolver), ApiKeyFilter.class);
@@ -67,8 +67,7 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // Spring Security sends its 401 before any controller runs, with an empty body.
-    // Passing it to GlobalExceptionHandler gives it the same problem JSON as every other error.
+    // send 401s as problem JSON like other errors
     private static AuthenticationEntryPoint unauthorized(HandlerExceptionResolver exceptionResolver, String detail) {
         return (request, response, ex) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");

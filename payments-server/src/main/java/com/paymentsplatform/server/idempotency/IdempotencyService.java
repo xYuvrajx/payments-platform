@@ -22,8 +22,6 @@ public class IdempotencyService {
         this.jsonMapper = jsonMapper;
     }
 
-    // Runs inside the money move's transaction, so the key and the money commit or roll back together.
-    // Empty means "new request, go ahead"; otherwise it's the response the first request got.
     @Transactional(propagation = Propagation.MANDATORY)
     public <T> Optional<T> claim(String owner, String key, String request, Class<T> responseType) {
         if (key.isBlank() || key.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key must be 1 to 100 characters");

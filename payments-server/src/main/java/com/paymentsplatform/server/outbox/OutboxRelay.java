@@ -47,7 +47,7 @@ public class OutboxRelay {
         Set<Long> failedMerchants = new HashSet<>();
 
         for (OutboxEvent event : events) {
-            // An immediate failure holds back only this merchant's remaining events.
+            // keep each merchant's events in order
             if (failedMerchants.contains(event.merchantId())) continue;
 
             CompletableFuture<?> future = send(event);
@@ -85,7 +85,7 @@ public class OutboxRelay {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException ex) {
-            // Failed or unfinished sends are sorted out one by one afterwards
+            // publish() checks each send afterwards
         }
     }
 

@@ -25,7 +25,6 @@ public class LedgerService {
         this.accounts = accounts;
     }
 
-    // MANDATORY: the money move must commit or roll back together with the caller's other writes
     @Transactional(propagation = Propagation.MANDATORY)
     public Long post(TransactionType type, List<Posting> postings) {
         return post(type, null, postings);

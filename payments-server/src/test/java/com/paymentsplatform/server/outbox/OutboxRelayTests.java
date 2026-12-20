@@ -26,7 +26,7 @@ class OutboxRelayTests {
     private final OutboxRelay relay = new OutboxRelay(outbox, kafka, JsonMapper.builder().build());
 
     @Test
-    void emptyBatchDoesNotContactKafka() {
+    void emptyBatchSkipsKafka() {
         when(outbox.lockUnpublished(100)).thenReturn(List.of());
 
         relay.publish();
@@ -35,7 +35,7 @@ class OutboxRelayTests {
     }
 
     @Test
-    void sendsBatchBeforeWaitingAndMarksOnlyAcknowledgedEvents() {
+    void sendsBatchBeforeWaiting() {
         when(outbox.lockUnpublished(100)).thenReturn(List.of(event(1, 10), event(2, 20)));
         var first = new CompletableFuture<SendResult<String, String>>();
         when(kafka.send(eq(KafkaConfig.PAYMENT_EVENTS), eq("10"), anyString())).thenReturn(first);
@@ -50,7 +50,7 @@ class OutboxRelayTests {
     }
 
     @Test
-    void immediateFailureStopsOnlyThatMerchantForThisBatch() {
+    void sendFailureStopsOneMerchant() {
         when(outbox.lockUnpublished(100)).thenReturn(List.of(event(1, 10), event(2, 10), event(3, 10), event(4, 20)));
         when(kafka.send(eq(KafkaConfig.PAYMENT_EVENTS), eq("10"), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(null))
@@ -64,7 +64,7 @@ class OutboxRelayTests {
     }
 
     @Test
-    void interruptedWaitLeavesUnansweredEventsForRetry() {
+    void interruptLeavesEventsForRetry() {
         when(outbox.lockUnpublished(100)).thenReturn(List.of(event(1, 10), event(2, 20)));
         when(kafka.send(eq(KafkaConfig.PAYMENT_EVENTS), eq("10"), anyString())).thenReturn(CompletableFuture.completedFuture(null));
         when(kafka.send(eq(KafkaConfig.PAYMENT_EVENTS), eq("20"), anyString())).thenAnswer(call -> {

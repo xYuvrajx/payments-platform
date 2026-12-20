@@ -14,7 +14,7 @@ public final class PaymentDto {
 
     private PaymentDto() {}
 
-    // Without a customerUpiId it's a payment link: anyone with the link can pay it, once
+    // no customerUpiId makes a payment link
     public record CreatePaymentRequest(
             @Size(max = 40) String customerUpiId,
             @Min(value = 100, message = "must be at least ₹1") @Max(value = 10_000_000, message = "must be at most ₹1,00,000") long amountPaise,
@@ -51,7 +51,6 @@ public final class PaymentDto {
     ) {
     }
 
-    // What the /pay/{token} page shows; forYou is false for a payment link nobody has paid yet
     public record PayPageResponse(
             String token,
             String merchantName,

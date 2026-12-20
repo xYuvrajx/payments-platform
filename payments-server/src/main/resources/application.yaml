@@ -2,7 +2,7 @@ spring:
   config:
     import:
       - optional:file:../.env[.properties]
-      # IntelliJ starts from the repo root; listed last so it wins
+      # IntelliJ starts from the repo root, last one wins
       - optional:file:.env[.properties]
   application:
     name: payments-server
@@ -16,19 +16,19 @@ spring:
       auto-offset-reset: earliest
     producer:
       properties:
-        # send() waits at most 5 s for Kafka, so a relay run stays short while Kafka is down
+        # don't block the relay long when Kafka is down
         "[max.block.ms]": 5000
   data:
     redis:
       host: localhost
       port: ${REDIS_PORT}
-      # if Redis is down the rate limiter lets requests through, so it mustn't wait long to find out
+      # give up fast when Redis is down
       timeout: 500ms
       connect-timeout: 500ms
   jackson:
     deserialization:
       fail-on-unknown-properties: true
-      # an amount of 499.5 paise is a 400, not quietly rounded
+      # reject fractional paise instead of rounding
       accept-float-as-int: false
 
 server:

@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// /v1 is for the merchant's server (API key); /api/merchant is for merchant staff in the dashboard (JWT)
 @RestController
 public class MerchantPaymentController {
 

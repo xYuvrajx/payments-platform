@@ -16,7 +16,7 @@ public class DeliveryRepository {
         this.jdbc = jdbc;
     }
 
-    // Kafka can hand the same event over twice; the unique event_id makes the second insert do nothing
+    // Kafka may deliver the same event twice
     public void createIfWebhookSet(Long eventId, Long merchantId) {
         jdbc.sql("""
                         INSERT INTO webhook_deliveries (event_id, merchant_id)

@@ -66,7 +66,7 @@ class GlobalRateLimitTests {
     }
 
     @Test
-    void eachRequestCountsOnceForItsClientAndOnceForEveryone() throws Exception {
+    void countsTowardBothLimits() throws Exception {
         for (String path : BOTH_ROUTE_GROUPS) {
             String client = newClient();
             redis.delete("rate:global");
@@ -79,7 +79,7 @@ class GlobalRateLimitTests {
     }
 
     @Test
-    void emptyClientBucketTurnsAwayBothRouteGroups() throws Exception {
+    void emptyClientBucketReturns429() throws Exception {
         String client = newClient();
         empty("rate:client:" + client);
 
@@ -88,9 +88,8 @@ class GlobalRateLimitTests {
                     .andExpect(status().isTooManyRequests())
                     .andExpect(header().string(HttpHeaders.RETRY_AFTER, "1"))
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.detail").value("Too many requests: try again in 1 s"));
+                    .andExpect(jsonPath("$.detail").value("Too many requests, try again in 1 s"));
         }
-        // Turned away by its own bucket, so it took nothing from everyone's
         assertThat(redis.hasKey("rate:global")).isFalse();
 
         for (String path : BOTH_ROUTE_GROUPS) {
@@ -99,7 +98,7 @@ class GlobalRateLimitTests {
     }
 
     @Test
-    void publicLoginSharesTheClientLimitBeforeBodyValidation() throws Exception {
+    void loginLimitedBeforeValidation() throws Exception {
         String client = newClient();
         empty("rate:client:" + client);
 
@@ -110,7 +109,7 @@ class GlobalRateLimitTests {
     }
 
     @Test
-    void emptySharedBucketTurnsAwayEveryClientOnBothRouteGroups() throws Exception {
+    void emptyGlobalBucketBlocksEveryone() throws Exception {
         for (String path : BOTH_ROUTE_GROUPS) {
             empty("rate:global");
             mvc.perform(get(path).with(from(newClient())))
@@ -120,7 +119,7 @@ class GlobalRateLimitTests {
     }
 
     @Test
-    void throttledV1RequestNeverLooksUpItsKey() throws Exception {
+    void throttledV1SkipsKeyLookup() throws Exception {
         ApiKeyService apiKeys = mock(ApiKeyService.class);
         String client = newClient();
 
@@ -133,7 +132,6 @@ class GlobalRateLimitTests {
         verifyNoInteractions(apiKeys);
     }
 
-    // The real /v1 filters in their real order, with only the key lookup swapped for a mock that records its calls
     private MockHttpServletResponse sendThroughV1Filters(ApiKeyService apiKeys, String client) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/v1/payment-requests/1");
         request.setRemoteAddr(client);
@@ -152,14 +150,14 @@ class GlobalRateLimitTests {
         return response;
     }
 
-    // Leave almost a second before the first available token, even at the shared bucket's higher rate.
+    // next token is just under a second away
     private void empty(String key) {
         int refill = key.equals("rate:global") ? 200 : 30;
         Long nowMillis = redis.execute((RedisCallback<Long>) connection -> connection.serverCommands().time());
         redis.opsForHash().putAll(key, Map.of("tokens", String.valueOf(2 - refill), "updated_at", String.valueOf(nowMillis / 1000.0)));
     }
 
-    // A documentation address no other test uses, so each test starts with a full bucket
+    // unique IP so the client bucket starts full
     private static String newClient() {
         return "203.0.113." + clients.incrementAndGet();
     }

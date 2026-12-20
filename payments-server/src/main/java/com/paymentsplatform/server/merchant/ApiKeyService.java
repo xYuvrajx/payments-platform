@@ -50,7 +50,7 @@ public class ApiKeyService {
     }
 
     private Merchant findMerchant(Long userId) {
-        return merchants.findByOwnerUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only merchant accounts have API keys"));
+        return merchants.findByOwnerUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Merchants only"));
     }
 
     private String newKey() {

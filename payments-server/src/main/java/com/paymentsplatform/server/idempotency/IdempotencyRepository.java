@@ -12,8 +12,7 @@ public class IdempotencyRepository {
         this.jdbc = jdbc;
     }
 
-    // If another transaction holds the same key, Postgres waits for it to finish first:
-    // committed means DO NOTHING (0 rows), rolled back means this insert goes through
+    // waits for a parallel request with the same key
     public boolean claim(String owner, String key, String requestHash) {
         int rows = jdbc.sql("INSERT INTO idempotency_keys (owner, idempotency_key, request_hash) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
                 .params(owner, key, requestHash)

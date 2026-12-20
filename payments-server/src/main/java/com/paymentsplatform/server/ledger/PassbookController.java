@@ -28,7 +28,7 @@ public class PassbookController {
     @GetMapping("/api/passbook")
     ResponseEntity<List<PassbookEntry>> passbook(@AuthenticationPrincipal Jwt jwt) {
         Account wallet = accounts.findByUserId(Long.valueOf(jwt.getSubject()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only customers have a passbook"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Customers only"));
         List<PassbookEntry> response = ledger.findPassbook(wallet.id(), PASSBOOK_SIZE);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }

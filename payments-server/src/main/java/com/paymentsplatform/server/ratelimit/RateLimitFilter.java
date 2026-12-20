@@ -30,7 +30,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
             try {
                 rateLimiter.checkApiKey(apiKey.id());
             } catch (TooManyRequestsException ex) {
-                // A filter runs before any controller, so hand the error to GlobalExceptionHandler for the usual problem JSON
                 exceptionResolver.resolveException(request, response, null, ex);
                 return;
             }

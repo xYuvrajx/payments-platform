@@ -42,7 +42,7 @@ public class AuthService {
     @Transactional
     public String signUpCustomer(CustomerSignupRequest request) {
         String email = request.email().toLowerCase();
-        if (tooLongForBcrypt(request.password())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long: at most 72 bytes, and letters outside English take 2 to 4 bytes each");
+        if (tooLongForBcrypt(request.password())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long");
 
         Long userId = users.create(email, passwordEncoder.encode(request.password()), request.name(), Role.CUSTOMER, passwordEncoder.encode(request.pin()));
         accounts.createForUser(userId, request.upiHandle() + "@pay");
@@ -53,7 +53,7 @@ public class AuthService {
     @Transactional
     public String signUpMerchant(MerchantSignupRequest request) {
         String email = request.email().toLowerCase();
-        if (tooLongForBcrypt(request.password())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long: at most 72 bytes, and letters outside English take 2 to 4 bytes each");
+        if (tooLongForBcrypt(request.password())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long");
 
         Long userId = users.create(email, passwordEncoder.encode(request.password()), request.name(), Role.MERCHANT, null);
         Long merchantId = merchants.create(userId, request.businessName(), WebhookService.newSecret());
@@ -62,10 +62,9 @@ public class AuthService {
         return jwtService.createToken(userId);
     }
 
-    // Same answer for "no such email" and "wrong password", so nobody can probe which emails exist
+    // don't reveal which emails are registered
     public String login(LoginRequest request) {
         String email = request.email().toLowerCase();
-        // 5 tries a minute per email slows down password guessing
         rateLimiter.checkLogin(email);
         Optional<User> found = users.findByEmail(email);
 
@@ -89,7 +88,7 @@ public class AuthService {
         return new MeResponse(user.id(), user.email(), user.name(), user.role(), account.upiId(), account.balancePaise(), merchant.name());
     }
 
-    // BCrypt can't take more than 72 bytes, and @Size(max = 72) counts characters, not bytes
+    // BCrypt limit is 72 bytes, not chars
     private boolean tooLongForBcrypt(String password) {
         return password.getBytes(StandardCharsets.UTF_8).length > 72;
     }

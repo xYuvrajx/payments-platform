@@ -21,7 +21,6 @@ import java.util.List;
 @Component
 public class WebhookSender {
 
-    // Waits between tries: 8 tries in all, then the delivery is DEAD until the merchant replays it
     private static final List<Duration> RETRY_DELAYS = List.of(
             Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
             Duration.ofHours(2), Duration.ofHours(6), Duration.ofHours(12), Duration.ofHours(24));
@@ -74,7 +73,6 @@ public class WebhookSender {
         }
     }
 
-    // The merchant recomputes this with its secret: a match proves we sent it, and the timestamp stops old copies being replayed
     private static String hmacSha256(String secret, String text) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

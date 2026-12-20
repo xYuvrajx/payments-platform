@@ -9,7 +9,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.Map;
 
-// Named, labelled temp, and on tmpfs, so a run leaves no unnamed containers or volumes behind
+// no unnamed containers or volumes left behind
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfig {
 
@@ -23,7 +23,7 @@ public class TestcontainersConfig {
         return container;
     }
 
-    // The image declares three volumes; tmpfs on each stops Docker making unnamed ones
+    // tmpfs on all three volumes the image declares
     @Bean
     @ServiceConnection
     KafkaContainer kafka() {

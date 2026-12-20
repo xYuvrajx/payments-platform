@@ -26,7 +26,7 @@ class RateLimiterTests {
     @Autowired StringRedisTemplate redis;
 
     @Test
-    void firstApiRequestLeavesNineteenTokens() {
+    void firstRequestLeaves19Tokens() {
         long apiKeyId = UUID.randomUUID().getMostSignificantBits();
         limiter.checkApiKey(apiKeyId);
 
@@ -34,7 +34,7 @@ class RateLimiterTests {
     }
 
     @Test
-    void onlyOneCallerGetsTheLastToken() throws Exception {
+    void lastTokenTakenOnce() throws Exception {
         String email = UUID.randomUUID() + "@example.com";
         for (int i = 0; i < 4; i++) limiter.checkLogin(email);
 
@@ -57,7 +57,7 @@ class RateLimiterTests {
     }
 
     @Test
-    void emptyBucketReturnsRetryAfterAndRefillsIndependently() {
+    void emptyBucketBlocksThenRefills() {
         String email = UUID.randomUUID() + "@example.com";
         for (int i = 0; i < 5; i++) limiter.checkLogin(email);
 

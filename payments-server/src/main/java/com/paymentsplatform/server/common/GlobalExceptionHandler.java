@@ -24,14 +24,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    // Postgres can't store a NUL character (U+0000): 22021 is its error for text, 22P05 for jsonb
+    // Postgres can't store a NUL character
     private static final Set<String> NUL_CHARACTER = Set.of("22021", "22P05");
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(e -> {
-            // A blank value also breaks @Size or @Pattern, and their order is random: keep "must not be blank"
+            // field error order is random, prefer the NotBlank message
             boolean blank = "NotBlank".equals(e.getCode());
             if (blank || !errors.containsKey(e.getField())) errors.put(e.getField(), e.getDefaultMessage());
         });
@@ -48,12 +48,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if ("uq_accounts_upi_id".equals(constraint)) return conflict("upiHandle", "This UPI ID is taken");
 
         boolean nulCharacter = ex.getMostSpecificCause() instanceof PSQLException psql && NUL_CHARACTER.contains(psql.getSQLState());
-        if (nulCharacter) return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Text can't contain the NUL character (\\u0000)");
+        if (nulCharacter) return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Text can't contain the NUL character");
 
         return handleUnexpected(ex);
     }
 
-    // Named like a validation error's field, so a form can show it under the input it's about
     private static ProblemDetail conflict(String field, String message) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, message);
         problem.setProperty("errors", Map.of(field, message));

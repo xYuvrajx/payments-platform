@@ -27,7 +27,6 @@ public class LedgerRepository {
                 .update();
     }
 
-    // The counterparty is the other wallet in the transaction; the top-up and fee accounts don't count
     public List<PassbookEntry> findPassbook(Long accountId, int limit) {
         return jdbc.sql("""
                         SELECT e.id, e.transaction_id, t.type, e.amount_paise, e.balance_after, e.created_at,
@@ -43,7 +42,7 @@ public class LedgerRepository {
                                               LIMIT 1) other ON true
                           LEFT JOIN merchants m ON m.id = other.merchant_id
                           LEFT JOIN users u ON u.id = other.user_id
-                          -- A refund points back at the payment it refunds, and shows that payment's order
+                          -- refunds use the original payment's order_ref
                           LEFT JOIN payment_requests pr ON pr.transaction_id = COALESCE(t.original_transaction_id, t.id)
                          WHERE e.account_id = ?
                          ORDER BY e.id DESC

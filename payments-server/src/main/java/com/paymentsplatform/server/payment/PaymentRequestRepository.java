@@ -46,7 +46,6 @@ public class PaymentRequestRepository {
         return jdbc.sql(SELECT + " WHERE pr.merchant_id = ? ORDER BY pr.id DESC").param(merchantId).query(PaymentRequest.class).list();
     }
 
-    // Soonest to expire first: those are the ones the customer has to act on
     public List<PaymentRequest> findPendingForCustomer(Long customerAccountId) {
         return jdbc.sql(SELECT + " WHERE pr.customer_account_id = ? AND pr.status = 'PENDING' AND pr.expires_at > now() ORDER BY pr.expires_at, pr.id")
                 .param(customerAccountId)
@@ -54,8 +53,7 @@ public class PaymentRequestRepository {
                 .list();
     }
 
-    // Approve, decline and expire all need status = 'PENDING', so only one of them can win.
-    // A payment link has no customer yet: the one who approves it first becomes its customer
+    // only one of approve, decline or expire can succeed
     public boolean claimForApproval(Long id, Long customerAccountId) {
         int rows = jdbc.sql("""
                         UPDATE payment_requests
@@ -69,7 +67,6 @@ public class PaymentRequestRepository {
         return rows == 1;
     }
 
-    // Only the customer a request was sent to can decline it, so a payment link can't be declined
     public boolean claimForDecline(Long id, Long customerAccountId) {
         int rows = jdbc.sql("UPDATE payment_requests SET status = 'DECLINED' WHERE id = ? AND customer_account_id = ? AND status = 'PENDING' AND expires_at > now()")
                 .params(id, customerAccountId)

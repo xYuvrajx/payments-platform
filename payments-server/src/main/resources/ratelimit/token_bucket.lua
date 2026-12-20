@@ -1,6 +1,4 @@
--- Token bucket: holds up to ARGV[1] tokens and gets ARGV[2] back every second.
--- Takes one token and returns 0, or returns how many seconds until one is back.
--- Redis runs the whole script at once, so two app instances can't both take the last token.
+-- token bucket, returns 0 or the seconds to wait
 local capacity = tonumber(ARGV[1])
 local refill_per_second = tonumber(ARGV[2])
 local time = redis.call('TIME')

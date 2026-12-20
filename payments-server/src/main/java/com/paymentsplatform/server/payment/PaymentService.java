@@ -21,17 +21,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 @Service
 public class PaymentService {
 
-    // 2% in basis points; the fee is rounded half-up to whole paise
+    // 2% fee, rounded half-up to whole paise
     private static final long FEE_BASIS_POINTS = 200;
 
     private final PaymentRequestRepository payments;
@@ -59,7 +56,7 @@ public class PaymentService {
 
         Long customerAccountId = null;
         if (request.customerUpiId() != null) {
-            Account customer = accounts.findWalletByUpiId(request.customerUpiId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No wallet has the UPI ID " + request.customerUpiId()));
+            Account customer = accounts.findWalletByUpiId(request.customerUpiId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "UPI ID not found"));
             if (customer.userId() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment requests can only go to customers");
             customerAccountId = customer.id();
         }
@@ -107,12 +104,11 @@ public class PaymentService {
     public PaymentRequestResponse declineByToken(Long userId, String token) {
         Account customer = findCustomerWallet(userId);
         PaymentRequest request = findVisible(token, customer.id());
-        if (request.customerAccountId() == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "A payment link can't be declined; it expires if nobody pays it");
+        if (request.customerAccountId() == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment links can't be declined");
 
         return decline(userId, request.id());
     }
 
-    // The PIN is checked before this runs, and is left out of the idempotency fingerprint
     @Transactional
     public PaymentRequestResponse approve(Long userId, Long paymentRequestId, String idempotencyKey) {
         String owner = "user:" + userId;
@@ -162,7 +158,7 @@ public class PaymentService {
         }
     }
 
-    // The platform keeps its fee: a refund moves only the refunded amount from the merchant back to the customer
+    // fee is not refunded
     @Transactional
     public RefundResponse refund(Long merchantId, Long paymentRequestId, String idempotencyKey, long amountPaise) {
         String owner = "merchant:" + merchantId;
@@ -171,8 +167,8 @@ public class PaymentService {
 
         boolean added = payments.addRefund(paymentRequestId, merchantId, amountPaise);
         PaymentRequest request = findForMerchant(merchantId, paymentRequestId);
-        if (!added && request.status() != Status.APPROVED) throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved payments can be refunded; this one is " + request.status().name().toLowerCase());
-        if (!added) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Only " + rupees(request.amountPaise() - request.refundedPaise()) + " of this payment can still be refunded");
+        if (!added && request.status() != Status.APPROVED) throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved payments can be refunded");
+        if (!added) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Refund exceeds remaining amount");
 
         Long merchantAccountId = accounts.findByMerchantId(merchantId).orElseThrow().id();
         List<Posting> postings = List.of(new Posting(merchantAccountId, -amountPaise), new Posting(request.customerAccountId(), amountPaise));
@@ -185,13 +181,8 @@ public class PaymentService {
     }
 
     public Long merchantIdOf(Long userId) {
-        Merchant merchant = merchants.findByOwnerUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only merchant accounts can do this"));
+        Merchant merchant = merchants.findByOwnerUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Merchants only"));
         return merchant.id();
-    }
-
-    // For messages people read in the dashboard, like ₹1,00,000.00
-    private static String rupees(long paise) {
-        return NumberFormat.getCurrencyInstance(Locale.of("en", "IN")).format(BigDecimal.valueOf(paise, 2));
     }
 
     static long fee(long amountPaise) {
@@ -204,7 +195,6 @@ public class PaymentService {
         return request;
     }
 
-    // A request sent to one customer is theirs alone; a payment link is open to anyone with its token until someone pays it
     private PaymentRequest findVisible(String token, Long customerAccountId) {
         PaymentRequest request = payments.findByToken(token).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found"));
         if (!visibleTo(request, customerAccountId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found");
@@ -216,10 +206,9 @@ public class PaymentService {
     }
 
     private Account findCustomerWallet(Long userId) {
-        return accounts.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only customers can do this"));
+        return accounts.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Customers only"));
     }
 
-    // Explains why the conditional UPDATE changed nothing
     private ResponseStatusException notPending(Long paymentRequestId, Long customerAccountId) {
         Optional<PaymentRequest> found = payments.findById(paymentRequestId);
         boolean visible = found.isPresent() && visibleTo(found.get(), customerAccountId);

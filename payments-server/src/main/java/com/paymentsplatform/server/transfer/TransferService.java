@@ -60,7 +60,7 @@ public class TransferService {
         return response;
     }
 
-    // The PIN is checked before this runs, and is left out of the idempotency fingerprint
+    // the controller checks the PIN first
     @Transactional
     public TransferResponse send(Long userId, String idempotencyKey, SendMoneyRequest request) {
         checkMinimum(request.amountPaise());
@@ -80,7 +80,6 @@ public class TransferService {
         return response;
     }
 
-    // Shows who a UPI ID belongs to before you send, under the same rules as send()
     public RecipientResponse findRecipient(Long userId, String upiId) {
         rateLimiter.checkRecipientLookup(userId);
         Account to = findRecipientWallet(findCustomerWallet(userId), upiId.strip().toLowerCase());
@@ -89,18 +88,17 @@ public class TransferService {
     }
 
     private Account findRecipientWallet(Account from, String upiId) {
-        Account to = accounts.findWalletByUpiId(upiId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No wallet has the UPI ID " + upiId));
+        Account to = accounts.findWalletByUpiId(upiId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "UPI ID not found"));
         if (to.id().equals(from.id())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can't send money to yourself");
-        if (to.merchantId() != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shops are paid through the requests they send you, not by transfer");
+        if (to.merchantId() != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can't send money to a merchant");
         return to;
     }
 
-    // @Valid only runs in the controller, so callers that skip it are checked here too
     private void checkMinimum(long amountPaise) {
         if (amountPaise < MIN_AMOUNT_PAISE) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be at least ₹1");
     }
 
     private Account findCustomerWallet(Long userId) {
-        return accounts.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only customers can do this"));
+        return accounts.findByUserId(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Customers only"));
     }
 }

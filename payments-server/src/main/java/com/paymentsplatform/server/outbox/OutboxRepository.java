@@ -18,7 +18,6 @@ public class OutboxRepository {
         jdbc.sql("INSERT INTO outbox_events (merchant_id, type, payload) VALUES (?, ?, ?::jsonb)").params(merchantId, type, payload).update();
     }
 
-    // SKIP LOCKED: a second app instance takes the next rows instead of waiting for these
     public List<OutboxEvent> lockUnpublished(int limit) {
         return jdbc.sql("""
                         SELECT id, merchant_id, type, payload::text AS payload, created_at

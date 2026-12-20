@@ -81,7 +81,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void passbookShowsWalletBalancesAndMerchantWithoutFeeRows() {
+    void passbookShowsBalancesAndMerchant() {
         payments.approve(userId, requestId, "approve");
         payments.refund(merchantId, requestId, "partial", 2_000);
 
@@ -97,7 +97,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void databaseRequiresAtLeastOneRupeePerPayment() {
+    void databaseRejectsBelowOneRupee() {
         assertThrows(DataIntegrityViolationException.class,
                 () -> requests.create(merchantId, customerWallet, "below-minimum", 99, 10));
 
@@ -106,7 +106,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void approvalAndExpiryHaveOneWinner() throws Exception {
+    void approvalOrExpiryNotBoth() throws Exception {
         var results = race(() -> payments.approve(userId, requestId, "approve"), () -> {
             backdate();
             payments.expireOverdue();
@@ -122,7 +122,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void overdueRequestCannotBeApprovedEvenBeforeExpiryJobRuns() {
+    void overdueApprovalRejected() {
         backdate();
         assertThat(status(() -> payments.approve(userId, requestId, "approve"))).isEqualTo(409);
         payments.expireOverdue();
@@ -131,7 +131,7 @@ class PaymentServiceTests {
 
     @Test
     @Transactional
-    void declineCreatesOneEventAndDuplicateConsumptionCreatesOneDelivery() {
+    void duplicateEventCreatesOneDelivery() {
         payments.decline(userId, requestId);
         assertThat(eventTypes()).containsExactly("payment.declined");
         Long eventId = jdbc.sql("SELECT id FROM outbox_events WHERE merchant_id = ?")
@@ -154,7 +154,7 @@ class PaymentServiceTests {
 
     @Test
     @Transactional
-    void bulkReplayResetsOnlyThisMerchantsDeadDeliveries() {
+    void replayResetsOwnDeadDeliveries() {
         Long otherOwner = users.create("other" + userId + "@example.com", "unused", "Other", Role.MERCHANT, null);
         Long otherMerchant = merchants.create(otherOwner, "Other", "unused");
         addDelivery(otherMerchant, "DEAD");
@@ -188,7 +188,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void concurrentApprovalsMoveMoneyOnce() throws Exception {
+    void concurrentApprovalsPayOnce() throws Exception {
         var results = race(() -> payments.approve(userId, requestId, "first"),
                 () -> payments.approve(userId, requestId, "second"));
 
@@ -197,10 +197,10 @@ class PaymentServiceTests {
     }
 
     @Test
-    void concurrentRefundsCannotExceedPayment() throws Exception {
+    void refundsCappedAtPayment() throws Exception {
         payments.approve(userId, requestId, "approve");
         Long original = request().transactionId();
-        // Give the merchant enough to cover both attempts so only the refund limit can stop one.
+        // merchant balance covers both refunds
         payments.approve(userId, createRequest("second-order"), "second-approval");
 
         var results = race(() -> payments.refund(merchantId, requestId, "first", 6_000),
@@ -226,7 +226,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void insufficientMerchantBalanceRollsBackFullRefund() {
+    void lowBalanceBlocksRefund() {
         payments.approve(userId, requestId, "approve");
 
         assertThat(status(() -> payments.refund(merchantId, requestId, "full", 10_000))).isEqualTo(422);
@@ -236,7 +236,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void openingOrFailingToPayALinkLeavesItAvailable() {
+    void linkStaysOpenUntilPaid() {
         var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));
         Long other = anotherCustomer();
 
@@ -254,7 +254,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void onlyOneOfTwoCustomersCanPayTheSameLink() throws Exception {
+    void linkPaidOnce() throws Exception {
         var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));
         Long other = anotherCustomer();
         transfers.addMoney(other, "deposit", new AddMoneyRequest(100_000));
@@ -274,7 +274,7 @@ class PaymentServiceTests {
     }
 
     @Test
-    void expiringAnUnpaidLinkKeepsItUnassigned() {
+    void expiredLinkStaysUnassigned() {
         var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));
         requestId = link.id();
         backdate();

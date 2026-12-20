@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// Requests sent to you, and the /pay/{token} page that both they and payment links open
 @RestController
 @RequestMapping("/api")
 public class CustomerPaymentController {

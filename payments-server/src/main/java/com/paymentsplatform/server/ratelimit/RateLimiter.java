@@ -21,8 +21,7 @@ public class RateLimiter {
         this.redis = redis;
     }
 
-    // Every /api and /v1 request, before it's authenticated: 30 a second from one client and 200 a second in all.
-    // The client's own bucket goes first, so one client's flood can't use up everyone's share
+    // client bucket first so one client can't drain the global one
     public void checkRequest(String clientAddress) {
         take("client:" + clientAddress, 30, 30);
         take("global", 200, 200);
@@ -36,12 +35,12 @@ public class RateLimiter {
         take("login:" + email, 5, 5.0 / 60);
     }
 
-    // Each lookup shows someone's name, so 30 a minute keeps anyone from collecting names by trying UPI IDs
+    // limits scraping names by guessing UPI IDs
     public void checkRecipientLookup(Long userId) {
         take("recipient-lookup:" + userId, 30, 0.5);
     }
 
-    // If Redis is down, the request goes through: losing rate limits for a while is better than stopping payments
+    // let requests through if Redis is down
     private void take(String key, int capacity, double refillPerSecond) {
         Long waitSeconds;
         try {

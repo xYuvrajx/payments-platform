@@ -54,7 +54,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void directTransferToMerchantIsRejected() {
+    void transferToMerchantRejected() {
         String shop = "shop" + alice.userId();
         Long ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
         Long merchantId = merchants.create(ownerId, shop, "unused");
@@ -70,7 +70,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void recipientLookupFollowsTheSendRules() {
+    void recipientLookupUsesSendRules() {
         String shop = "shop" + alice.userId();
         Long ownerId = users.create(shop + "@example.com", "unused", shop, Role.MERCHANT, null);
         accounts.createForMerchant(merchants.create(ownerId, shop, "unused"), shop + "@pay");
@@ -88,7 +88,7 @@ class TransferServiceTests {
 
     @Test
     @Transactional
-    void ledgerRejectsRepeatedAccountEvenWhenPostingsBalance() {
+    void ledgerRejectsRepeatedAccount() {
         Long id = accounts.findByUserId(alice.userId()).orElseThrow().id();
         List<Posting> postings = List.of(new Posting(id, 500), new Posting(id, -500));
 
@@ -99,7 +99,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void parallelTransfersKeepEveryWalletInBalance() throws Exception {
+    void concurrentTransfersStayBalanced() throws Exception {
         transfers.addMoney(alice.userId(), "deposit", new AddMoneyRequest(100_000));
         transfers.addMoney(bob.userId(), "deposit", new AddMoneyRequest(100_000));
 
@@ -115,7 +115,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void amountsBelowOneRupeeAreRejected() {
+    void rejectsBelowOneRupee() {
         var topUpError = assertThrows(ResponseStatusException.class, () -> transfers.addMoney(alice.userId(), "small-top-up", new AddMoneyRequest(99)));
         transfers.addMoney(alice.userId(), "one-rupee-top-up", new AddMoneyRequest(100));
         var sendError = assertThrows(ResponseStatusException.class, () -> send(alice, bob, "small-send", 99));
@@ -128,7 +128,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void topUpReplayCreditsOnceAndRejectsChangedAmount() {
+    void topUpReplayCreditsOnce() {
         AddMoneyRequest request = new AddMoneyRequest(750);
         var first = transfers.addMoney(alice.userId(), "deposit", request);
         var replay = transfers.addMoney(alice.userId(), "deposit", request);
@@ -152,7 +152,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void changingAmountOrRecipientWithSameKeyReturns422() {
+    void sameKeyDifferentBodyReturns422() {
         transfers.addMoney(alice.userId(), "deposit", new AddMoneyRequest(1_500));
         Wallet other = createWallet();
         TransferResponse first = send(alice, bob, "order", 500);
@@ -167,7 +167,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void simultaneousCopiesMoveMoneyOnce() throws Exception {
+    void concurrentDuplicatesSendOnce() throws Exception {
         transfers.addMoney(alice.userId(), "deposit", new AddMoneyRequest(1_500));
 
         List<TransferResponse> responses = runTogether(2, i -> send(alice, bob, "order", 500));
@@ -177,7 +177,7 @@ class TransferServiceTests {
     }
 
     @Test
-    void failedTransferRollsBackAndReleasesTheKey() {
+    void failedTransferReleasesKey() {
         var error = assertThrows(ResponseStatusException.class, () -> send(alice, bob, "order", 500));
         assertThat(error.getStatusCode().value()).isEqualTo(422);
         assertWallet(alice, 0, 0);

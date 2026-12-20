@@ -16,7 +16,6 @@ public class OutboxWriter {
         this.jsonMapper = jsonMapper;
     }
 
-    // MANDATORY: the event commits or rolls back together with the change it announces
     @Transactional(propagation = Propagation.MANDATORY)
     public void write(Long merchantId, String type, Object data) {
         outbox.add(merchantId, type, jsonMapper.writeValueAsString(data));
