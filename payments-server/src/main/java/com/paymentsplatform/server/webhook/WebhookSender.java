@@ -53,7 +53,7 @@ public class WebhookSender {
 
         try {
             restClient.post()
-                    .uri(delivery.webhookUrl())
+                    .uri(WebhookUrls.requirePublic(delivery.webhookUrl()))
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("X-Pay-Signature", signature)
                     .body(body)
@@ -61,7 +61,7 @@ public class WebhookSender {
                     .toBodilessEntity();
             deliveries.markDelivered(delivery.id(), attempts);
         } catch (RuntimeException ex) {
-            String error = String.valueOf(ex.getMessage());
+            String error = ex instanceof IllegalArgumentException ? "URL " + ex.getMessage() : String.valueOf(ex.getMessage());
             if (error.length() > 500) error = error.substring(0, 500);
 
             if (attempts > RETRY_DELAYS.size()) {

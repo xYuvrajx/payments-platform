@@ -5,11 +5,13 @@ import com.paymentsplatform.server.merchant.MerchantRepository;
 import com.paymentsplatform.server.webhook.WebhookDto.WebhookSettingsResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class WebhookService {
@@ -38,6 +40,14 @@ public class WebhookService {
 
     public WebhookSettingsResponse setUrl(Long userId, String url) {
         Merchant merchant = findMerchant(userId);
+        try {
+            WebhookUrls.requirePublic(url);
+        } catch (IllegalArgumentException ex) {
+            ErrorResponseException error = new ErrorResponseException(HttpStatus.BAD_REQUEST);
+            error.setDetail("Webhook URL " + ex.getMessage());
+            error.getBody().setProperty("errors", Map.of("url", ex.getMessage()));
+            throw error;
+        }
 
         merchants.setWebhookUrl(merchant.id(), url);
         return new WebhookSettingsResponse(url, merchant.webhookSecret());

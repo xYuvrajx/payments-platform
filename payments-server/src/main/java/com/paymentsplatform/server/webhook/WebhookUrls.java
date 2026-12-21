@@ -1,0 +1,42 @@
+package com.paymentsplatform.server.webhook;
+
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.UnknownHostException;
+
+// webhooks are sent from the server, so a URL back to it or its network could reach Caddy's admin API or the cloud metadata service
+final class WebhookUrls {
+
+    private static final String NOT_PUBLIC = "must point at a public address";
+
+    private WebhookUrls() {}
+
+    static URI requirePublic(String url) {
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("is not a valid URL");
+        }
+        if (uri.getHost() == null) throw new IllegalArgumentException("is not a valid URL");
+
+        try {
+            for (InetAddress address : InetAddress.getAllByName(uri.getHost())) {
+                if (isPrivate(address)) throw new IllegalArgumentException(NOT_PUBLIC);
+            }
+        } catch (UnknownHostException ex) {
+            throw new IllegalArgumentException(NOT_PUBLIC);
+        }
+        return URI.create(uri.toASCIIString());
+    }
+
+    static boolean isPrivate(InetAddress address) throws UnknownHostException {
+        // DNS can answer ::ffff:127.0.0.1, which Java keeps as IPv6 but connects to 127.0.0.1
+        InetAddress ip = InetAddress.getByAddress(address.getAddress());
+        byte[] bytes = ip.getAddress();
+        boolean sharedIpv4 = bytes.length == 4 && (bytes[0] & 0xff) == 100 && (bytes[1] & 0xc0) == 64;
+        boolean uniqueLocalIpv6 = bytes.length == 16 && (bytes[0] & 0xfe) == 0xfc;
+        return ip.isLoopbackAddress() || ip.isAnyLocalAddress() || ip.isLinkLocalAddress()
+                || ip.isSiteLocalAddress() || ip.isMulticastAddress() || sharedIpv4 || uniqueLocalIpv6;
+    }
+}
