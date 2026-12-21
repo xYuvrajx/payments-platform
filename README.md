@@ -2,6 +2,8 @@
 
 A UPI-style wallet and payments platform. Customers pay each other and merchants, merchants refund and get signed webhooks, and every movement of money goes through a double-entry ledger.
 
+Try it on the [live site](https://payments-by-yuvraj.vercel.app): sign up as a customer or a merchant.
+
 <p>
   <img src="docs/demo-desktop.gif" width="75.26%" alt="On the live site in a desktop browser, Yuvraj Chaudhari logs in, sends ₹250 to a UPI ID, approves a ₹180 shop request with a PIN and opens the passbook. The shop then logs in and refunds ₹50 of that order."><img src="docs/demo-mobile.gif" width="23.64%" alt="The same steps on the live site in a phone browser, in step with the desktop recording.">
 </p>
@@ -23,7 +25,7 @@ A UPI-style wallet and payments platform. Customers pay each other and merchants
 - **Ordered row locks.** Posting a transaction locks the wallets involved with `SELECT … FOR UPDATE`, always in account ID order, so parallel transfers can't overdraw a wallet or deadlock. The top-up and fee accounts are never locked; their balances come from the ledger.
 - **Idempotency keys.** Every request that moves money or creates a payment request needs an `Idempotency-Key` header. A retry with the same key gets the first response back, and the same key on a different request gets a 422. The key is claimed in the same database transaction, so parallel copies move money once.
 - **Payment requests and refunds.** Approve, decline and expire are each one conditional `UPDATE` on a pending request, so only one can win. Approval posts a `PAYMENT` transaction. Each refund posts a `REFUND` transaction linked to the original payment; there is no refunds table. A conditional update keeps the refunded total within the amount paid.
-- **Outbox to Kafka to webhooks.** An event is saved to `outbox_events` in the same transaction as the change it describes. A relay publishes it to Kafka, keyed by merchant, and marks it sent once Kafka acknowledges it. If the merchant has set a webhook URL, a Kafka consumer records a delivery and a sender posts it, signed with HMAC-SHA256 in an `X-Pay-Signature: t=…,v1=…` header. A failed delivery is retried after 1, 5 and 30 minutes, then 2, 6, 12 and 24 hours. After that it is marked failed until the merchant replays it.
+- **Outbox to Kafka to webhooks.** An event is saved to `outbox_events` in the same transaction as the change it describes. A relay publishes it to Kafka, keyed by merchant, and marks it sent once Kafka acknowledges it. If the merchant has set a webhook URL, a Kafka consumer records a delivery and a sender posts it, signed with HMAC-SHA256 in an `X-Pay-Signature: t=…,v1=…` header. A failed delivery is retried after 1, 5 and 30 minutes, then 2, 6, 12 and 24 hours. After that it is marked failed until the merchant replays it. A webhook URL must point at a public address, so a webhook can't reach the server itself or its private network.
 - **Rate limits.** Redis token buckets, each updated atomically by a Lua script. Every request to `/api` and `/v1` is checked before authentication: 30 a second per client IP and 200 a second in total. API keys also get 10 a second with bursts of 20, login attempts 5 a minute per email, and recipient lookups 30 a minute per customer. Over the limit, the server returns 429 with `Retry-After`. If Redis is down, requests go through.
 - **Authentication.** Two Spring Security filter chains. People log in for a JWT that lasts an hour and use it on `/api`; merchant servers send an API key to `/v1`. API keys are stored as SHA-256 hashes, and passwords and PINs as bcrypt hashes. Five wrong PINs lock the PIN for 15 minutes.
 - **Plain SQL.** Repositories use `JdbcClient` instead of JPA, so every lock and conditional update is visible in the code. Flyway migrations own the schema. Errors come back as `ProblemDetail` JSON, with a message for each invalid field.
@@ -70,7 +72,7 @@ The tests start their own PostgreSQL, Kafka and Redis with Testcontainers, so Do
 
 ## Performance
 
-Measured on 20 December 2026 with the server on the JVM (Java 25, default settings) on an Apple M5 Mac with 10 cores and 16 GB. PostgreSQL, Kafka and Redis ran in Docker on the same machine, and so did the load generator: a script that sends `POST /api/transfers` at a fixed rate, ₹1 each, between random pairs of 200 funded customers. Each customer came from its own IP address through `X-Forwarded-For`, the way Caddy forwards real clients.
+Measured on 20 December 2026 with the server on the JVM (Java 25, default settings) on an Apple M5 Mac with 10 cores and 16 GB. PostgreSQL, Kafka and Redis ran in Docker on the same machine, and so did the load generator: a small script, not kept in the repo, that sends `POST /api/transfers` at a fixed rate, ₹1 each, between random pairs of 200 funded customers. Each customer came from its own IP address through `X-Forwarded-For`, the way Caddy forwards real clients.
 
 | Offered | Completed | p50 | p95 | p99 |
 |---|---|---|---|---|
