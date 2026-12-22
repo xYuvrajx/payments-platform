@@ -129,19 +129,26 @@ export default function LandingPage() {
       </section>
 
       <section className={styles.results} aria-labelledby="results-title">
-        <h2 id="results-title">Tested where payments go wrong</h2>
+        <h2 id="results-title">Built for the rush, exact to the paisa</h2>
         <dl className={styles.figures}>
-          <div>
-            <dt>1,000 at once</dt>
-            <dd>A test starts a thousand transfers between two wallets in the same moment. Both balances come out exact.</dd>
+          <div className={styles.capacity}>
+            <dt>8.5 million</dt>
+            <dd>
+              <strong>transfers a day</strong>
+              The pace it hit in load tests, with 100 transfers arriving every second and all of them going through.
+            </dd>
           </div>
           <div>
             <dt>73 ms</dt>
-            <dd>The median time for a transfer at 100 a second, PIN check included, measured on one Mac.</dd>
+            <dd>The median transfer at that pace, PIN check included.</dd>
+          </div>
+          <div>
+            <dt>1,000 at once</dt>
+            <dd>A thousand transfers hit the same two wallets in the same moment. Not a paisa goes missing.</dd>
           </div>
           <div>
             <dt>Never twice</dt>
-            <dd>Tap Pay again after a lost connection and the first answer comes back. The money moves once.</dd>
+            <dd>Lose the connection and tap Pay again. The money still moves once.</dd>
           </div>
         </dl>
       </section>

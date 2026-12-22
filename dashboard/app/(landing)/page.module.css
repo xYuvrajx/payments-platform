@@ -410,6 +410,32 @@
   color: var(--muted);
 }
 
+/* the headline figure, on a row of its own */
+.capacity {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: clamp(28px, 4vw, 56px);
+  align-items: end;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.capacity dt {
+  font-size: clamp(56px, 11vw, 148px);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+
+.capacity strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
 .footer {
   padding-block: 88px 32px;
   color: var(--on-brand);
@@ -654,6 +680,15 @@
 
   .figures dt {
     font-size: 36px;
+  }
+
+  .capacity {
+    display: block;
+    padding-bottom: 36px;
+  }
+
+  .capacity dt {
+    font-size: 16vw;
   }
 
   .footer {
