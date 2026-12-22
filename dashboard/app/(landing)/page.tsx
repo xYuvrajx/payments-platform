@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import DemoButton from "@/components/DemoButton";
 import Logo from "@/components/Logo";
@@ -63,8 +63,8 @@ export default function LandingPage() {
               <p>Send money to a UPI ID, approve a shop&apos;s request with your PIN, and check the balance after every entry in your passbook.</p>
             </div>
             <div className={styles.phones}>
-              <Image src={customerHome} alt="The customer's home screen: a balance of ₹4,436.00 and two shops waiting to be paid" sizes="(max-width: 639px) 48vw, 260px" />
-              <Image src={customerPay} alt="Paying Blue Cup Coffee ₹320.00 by entering a PIN" sizes="(max-width: 639px) 48vw, 260px" />
+              <Phone src={customerHome} alt="The customer's home screen: a balance of ₹4,436.00 and two shops waiting to be paid" className={styles.bluePhone} />
+              <Phone src={customerPay} alt="Paying Blue Cup Coffee ₹320.00 by entering a PIN" />
             </div>
           </article>
 
@@ -173,6 +173,25 @@ function Actions() {
       <Link href="/signup" className={styles.signup}>
         Create account
       </Link>
+    </div>
+  );
+}
+
+// the status bar keeps the app's header clear of the rounded corners
+function Phone({ src, alt, className = "" }: { src: StaticImageData; alt: string; className?: string }) {
+  return (
+    <div className={`${styles.phone} ${className}`}>
+      <div className={styles.statusBar} aria-hidden="true">
+        <span>9:41</span>
+        <span className={styles.camera} />
+        <svg viewBox="0 0 46 12" fill="currentColor">
+          <path d="M0 8h3v4H0zM5 5.5h3V12H5zM10 3h3v9h-3zM15 0h3v12h-3z" />
+          <rect x="24.5" y=".5" width="18" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5" />
+          <rect x="26" y="2" width="13" height="8" rx="1.6" />
+          <path d="M44 4c1.3.4 1.3 3.6 0 4z" opacity=".5" />
+        </svg>
+      </div>
+      <Image src={src} alt={alt} sizes="(max-width: 639px) 48vw, 260px" />
     </div>
   );
 }
