@@ -32,7 +32,7 @@ export default function LandingPage() {
         <header className={styles.header}>
           <Logo onBrand />
           <nav className={styles.nav} aria-label="Site">
-            <a href={REPO} className={styles.code}>
+            <a href={REPO} target="_blank" rel="noopener" className={styles.code}>
               View the code
             </a>
             <Link href="/login" className={styles.login}>
@@ -154,11 +154,11 @@ export default function LandingPage() {
         </div>
         <div className={styles.credits}>
           <p>
-            Built by <a href="https://yuvraj-chaudhari.vercel.app">Yuvraj Chaudhari</a>
+            Built by <a href="https://yuvraj-chaudhari.vercel.app" target="_blank" rel="noopener">Yuvraj Chaudhari</a>
           </p>
           <p>
-            <a href={REPO}>Code on GitHub</a>
-            <a href="https://feature-flags-by-yuvraj.vercel.app">Feature Flags, another project</a>
+            <a href={REPO} target="_blank" rel="noopener">Code on GitHub</a>
+            <a href="https://feature-flags-by-yuvraj.vercel.app" target="_blank" rel="noopener">Feature Flags, another project</a>
           </p>
         </div>
       </footer>
