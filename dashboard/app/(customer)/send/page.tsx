@@ -7,7 +7,7 @@ import { useMe } from "@/components/AuthGuard";
 import Done from "@/components/Done";
 import FieldError from "@/components/FieldError";
 import PinInput from "@/components/PinInput";
-import { api, ApiError, newIdempotencyKey } from "@/lib/api";
+import { api, ApiError, DEMO_PIN, newIdempotencyKey } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatPaise, parseRupees } from "@/lib/money";
 import type { PassbookEntry } from "@/lib/types";
@@ -182,6 +182,7 @@ export default function SendPage() {
                   Your PIN
                   <PinInput ref={pinInput} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required aria-invalid={!!error} />
                   <FieldError message={error} />
+                  {me.demo && <span className="hint">The demo PIN is {DEMO_PIN}</span>}
                 </label>
 
                 <button type="submit" aria-disabled={busy}>

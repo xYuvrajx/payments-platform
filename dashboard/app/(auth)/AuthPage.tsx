@@ -1,40 +1,46 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { homeFor } from "@/components/AuthGuard";
 import Badge from "@/components/Badge";
+import DemoButton from "@/components/DemoButton";
 import FieldError from "@/components/FieldError";
+import LedgerSheet from "@/components/LedgerSheet";
 import Logo from "@/components/Logo";
 import PinInput from "@/components/PinInput";
 import { api, ApiError, hasToken, saveToken } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import type { Me } from "@/lib/types";
 import PasswordInput from "./PasswordInput";
-import styles from "./page.module.css";
+import styles from "./AuthPage.module.css";
 
 type Mode = "login" | "signup";
 type Kind = "personal" | "business";
 
-export default function LoginPage() {
+export default function AuthPage({ mode }: { mode: Mode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("login");
   const [kind, setKind] = useState<Kind>("personal");
   const [name, setName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [upiHandle, setUpiHandle] = useState("");
+  const [typedHandle, setTypedHandle] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [next, setNext] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const isLogin = mode === "login";
   const isBusiness = !isLogin && kind === "business";
+  // follows the name until they type their own
+  const upiHandle = typedHandle ?? suggestHandle(isBusiness ? businessName : name);
   const payLink = next?.startsWith("/pay/") ?? false;
   const message = notice || (payLink ? (isLogin ? "Log in to pay this request." : "Create a wallet to pay this request.") : "");
+  const otherPage = (isLogin ? "/signup" : "/login") + (next ? `?next=${encodeURIComponent(next)}` : "");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -48,8 +54,14 @@ export default function LoginPage() {
       return;
     }
     setNext(safeNext);
-    if (params.has("expired")) setNotice("Your session has ended. Please log in again.");
+    if (params.has("expired")) setNotice("Your session has ended. Log in again, or start a new demo.");
   }, [router]);
+
+  // on touch screens this would open the keyboard over the page
+  useEffect(() => {
+    const typing = document.activeElement instanceof HTMLInputElement;
+    if (!typing && matchMedia("(pointer: fine)").matches) form.current?.querySelector<HTMLInputElement>("input:not([type=radio])")?.focus();
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,19 +92,12 @@ export default function LoginPage() {
     return { path: "/auth/signup", body: { name, email, password, upiHandle, pin } };
   }
 
-  // ignore the second click of a double-click
-  function switchMode(event: MouseEvent) {
-    if (busy || event.detail > 1) return;
-    setMode(isLogin ? "signup" : "login");
-    setNotice("");
-    setError("");
-    setFieldErrors({});
-  }
-
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-mode={mode}>
       <section className={styles.brand}>
-        <Logo onBrand />
+        <Link href="/" className={styles.logo}>
+          <Logo onBrand />
+        </Link>
 
         <div className={styles.pitch}>
           <p className={styles.tagline}>Pay anyone with a UPI ID.</p>
@@ -110,33 +115,30 @@ export default function LoginPage() {
                 </div>
                 <p className={styles.meta}>Order #1042 · approve with your PIN</p>
               </div>
-              <div className={styles.entries}>
-                <div className={styles.entry}>
-                  <span>Aman Verma</span>
-                  <b>+₹250.00</b>
-                </div>
-                <div className={styles.entry}>
-                  <span>Corner Books</span>
-                  <b>−₹499.00</b>
-                </div>
+              <div className={styles.ledger}>
+                <LedgerSheet
+                  title="In the ledger"
+                  rows={[
+                    { name: "You", paise: -49_900 },
+                    { name: "Corner Books", paise: 48_902 },
+                    { name: "Platform fee", paise: 998 },
+                  ]}
+                />
               </div>
             </div>
           )}
         </div>
-
-        <p className={styles.note}>Demo money for trying the app: no bank account is charged.</p>
       </section>
 
       <section className={styles.formSide}>
-        <form className={styles.form} onSubmit={handleSubmit} onKeyDown={ignoreHeldEnter}>
+        <form ref={form} className={styles.form} onSubmit={handleSubmit} onKeyDown={ignoreHeldEnter}>
           <div className={styles.heading}>
             <h1>{isLogin ? "Log in" : isBusiness ? "Create a business account" : "Create your wallet"}</h1>
-            <p className={styles.switch}>
-              {isLogin ? "New here? " : "Already have an account? "}
-              <button type="button" className="link" aria-disabled={busy} onClick={switchMode}>
-                {isLogin ? "Create an account" : "Log in"}
-              </button>
-            </p>
+            {!isLogin && (
+              <p className={styles.switch}>
+                Already have an account? <Link href={otherPage}>Log in</Link>
+              </p>
+            )}
           </div>
 
           {message && (
@@ -163,13 +165,13 @@ export default function LoginPage() {
             <div className={`${styles.pair} ${styles.stacksOnPhone}`}>
               <label>
                 Your name
-                <input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus maxLength={100} aria-invalid={!!fieldErrors.name} />
+                <input autoComplete="name" value={name} autoCapitalize="words" onChange={(e) => setName(e.target.value)} required maxLength={100} aria-invalid={!!fieldErrors.name} />
                 <FieldError message={fieldErrors.name} />
               </label>
               {isBusiness ? (
                 <label>
                   Business name
-                  <input autoComplete="organization" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required maxLength={100} aria-invalid={!!fieldErrors.businessName} />
+                  <input autoComplete="organization" value={businessName} autoCapitalize="words" onChange={(e) => setBusinessName(e.target.value)} required maxLength={100} aria-invalid={!!fieldErrors.businessName} />
                   <FieldError message={fieldErrors.businessName} />
                 </label>
               ) : (
@@ -178,7 +180,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          {isLogin && <EmailField email={email} setEmail={setEmail} error={fieldErrors.email} autoFocus />}
+          {isLogin && <EmailField email={email} setEmail={setEmail} error={fieldErrors.email} />}
 
           <div className={isBusiness ? `${styles.pair} ${styles.stacksOnPhone}` : undefined}>
             {isBusiness && <EmailField email={email} setEmail={setEmail} error={fieldErrors.email} />}
@@ -199,13 +201,13 @@ export default function LoginPage() {
           </div>
 
           {!isLogin && (
-            <div className={isBusiness ? undefined : styles.pair}>
+            <div className={isBusiness ? undefined : `${styles.pair} ${styles.stacksOnPhone}`}>
               <label>
                 {isBusiness ? "Shop UPI ID" : "UPI ID"}
                 <span className={styles.upi}>
                   <input
                     value={upiHandle}
-                    onChange={(e) => setUpiHandle(e.target.value.toLowerCase())}
+                    onChange={(e) => setTypedHandle(e.target.value.toLowerCase())}
                     required
                     autoCapitalize="none"
                     autoComplete="off"
@@ -237,10 +239,22 @@ export default function LoginPage() {
           )}
 
           <button type="submit" aria-disabled={busy}>
-            {isLogin ? "Log in" : isBusiness ? "Create business account" : "Create wallet"}
+            {isLogin ? (busy ? "Logging in…" : "Log in") : busy ? "Creating…" : isBusiness ? "Create business account" : "Create wallet"}
           </button>
+
+          {isLogin && (
+            <div className={styles.newHere}>
+              <p>New here?</p>
+              <Link href={otherPage} className="button-link secondary">
+                Create account
+              </Link>
+              {!payLink && <DemoButton className="secondary" />}
+            </div>
+          )}
         </form>
       </section>
+
+      <p className={styles.note}>Demo money for trying the app: no bank account is charged.</p>
     </main>
   );
 }
@@ -249,15 +263,26 @@ type EmailFieldProps = {
   email: string;
   setEmail: (email: string) => void;
   error?: string;
-  autoFocus?: boolean;
 };
 
-function EmailField({ email, setEmail, error, autoFocus }: EmailFieldProps) {
+function EmailField({ email, setEmail, error }: EmailFieldProps) {
   return (
     <label>
       Email
-      <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={autoFocus} aria-invalid={!!error} />
+      <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-invalid={!!error} />
       <FieldError message={error} />
     </label>
   );
+}
+
+// "Riya Sharma" -> riya.sharma
+function suggestHandle(name: string) {
+  const handle = name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .slice(0, 30)
+    .replace(/^\.|\.$/g, "");
+  return handle.length < 3 ? "" : handle;
 }

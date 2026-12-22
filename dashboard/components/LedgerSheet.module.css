@@ -1,0 +1,45 @@
+.sheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.sheet caption {
+  padding-bottom: 8px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--muted);
+}
+
+.sheet th,
+.sheet td {
+  padding: 9px 0;
+  font-weight: 500;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.sheet td {
+  padding-left: 12px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sheet .in {
+  color: var(--in);
+}
+
+.sheet tfoot th,
+.sheet tfoot td {
+  padding-bottom: 4px;
+  font-weight: 600;
+  border-top: 1px solid var(--ink);
+}
+
+/* accountants rule off a finished total twice */
+.total {
+  padding-bottom: 2px;
+  border-bottom: 3px double var(--ink);
+}

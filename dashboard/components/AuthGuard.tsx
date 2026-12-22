@@ -42,7 +42,8 @@ export default function AuthGuard({ role, children }: { role: Role; children: Re
   // pathname left out of deps so /me loads once, not per page
   useEffect(() => {
     if (!hasToken()) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      // login goes to /home anyway, so leave it out of the address
+      router.replace(pathname === "/home" ? "/login" : `/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
 

@@ -8,6 +8,7 @@ export type Me = {
   upiId: string;
   balancePaise: number;
   businessName: string | null;
+  demo: boolean;
 };
 
 export type PaymentStatus = "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "REFUNDED";

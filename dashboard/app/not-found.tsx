@@ -13,7 +13,7 @@ export default function NotFound() {
       <Logo />
       <h1>Page not found</h1>
       <p className={styles.text}>The link may be mistyped, or the page has moved.</p>
-      <Link href="/" className="button-link">
+      <Link href="/home" className="button-link">
         Go to your account
       </Link>
     </main>

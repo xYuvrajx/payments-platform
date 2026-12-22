@@ -10,7 +10,7 @@ import Done from "@/components/Done";
 import FieldError from "@/components/FieldError";
 import Icon from "@/components/Icon";
 import PinInput from "@/components/PinInput";
-import { api, ApiError, newIdempotencyKey } from "@/lib/api";
+import { api, ApiError, DEMO_PIN, newIdempotencyKey } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatPaise } from "@/lib/money";
 import type { PayPage } from "@/lib/types";
@@ -184,6 +184,7 @@ export default function PayPage() {
                   Enter your PIN
                   <PinInput ref={pinInput} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required autoFocus aria-invalid={!!error} />
                   <FieldError message={error} />
+                  {me.demo && <span className="hint">The demo PIN is {DEMO_PIN}</span>}
                 </label>
                 <button type="submit" aria-disabled={busy}>
                   {paying ? "Paying…" : `Pay ${amount}`}

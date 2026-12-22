@@ -1,5 +1,8 @@
 export const TOKEN_KEY = "token";
 
+// every demo account has this PIN, set in the server's DemoService
+export const DEMO_PIN = "1234";
+
 const UNREACHABLE = "Can't reach the server. Check your connection and try again.";
 
 export class ApiError extends Error {
@@ -22,10 +25,9 @@ export function saveToken(token: string) {
 }
 
 // replace() so Back doesn't return to the logged-in page
-export function logout(reason?: "expired") {
+export function logout(to = "/login") {
   localStorage.removeItem(TOKEN_KEY);
-  const next = encodeURIComponent(window.location.pathname);
-  window.location.replace(reason ? `/login?expired&next=${next}` : "/login");
+  window.location.replace(to);
 }
 
 export function newIdempotencyKey() {
@@ -63,7 +65,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
 
   if (response.status === 401 && !isAuthCall) {
-    logout("expired");
+    logout(`/login?expired&next=${encodeURIComponent(window.location.pathname)}`);
     // never resolve so no error flashes before the redirect
     return new Promise<T>(() => {});
   }

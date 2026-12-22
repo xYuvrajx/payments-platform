@@ -254,6 +254,7 @@ button.link {
   min-height: var(--control);
   padding: 10px 16px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--on-brand);
   text-decoration: none;
   background: var(--brand);

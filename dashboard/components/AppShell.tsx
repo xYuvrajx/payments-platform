@@ -3,7 +3,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { logout } from "@/lib/api";
+import { DEMO_PIN, logout } from "@/lib/api";
 import { useMe } from "./AuthGuard";
 import Icon, { type IconName } from "./Icon";
 import Logo from "./Logo";
@@ -25,12 +25,25 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const blueTopBar = pathname === "/home";
+  // a demo account can't be logged in to again
+  const leave = () => logout(me.demo ? "/" : "/login");
 
   return (
     <div className={styles.shell}>
       <a href="#main" className={styles.skip} onClick={skipToContent}>
         Skip to content
       </a>
+
+      {me.demo && (
+        <p className={styles.demo}>
+          <span>
+            Demo account, PIN <b>{DEMO_PIN}</b>
+          </span>
+          <a href="/signup" onClick={signUp}>
+            Create your own account
+          </a>
+        </p>
+      )}
 
       <aside className={styles.sidebar}>
         <Link href={nav[0].href} className={styles.brand}>
@@ -49,7 +62,7 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
         <div className={styles.account}>
           <p className={styles.accountName}>{me.businessName ?? me.name}</p>
           <p className="hint">{me.upiId}</p>
-          <button type="button" className={`ghost ${styles.logout}`} onClick={() => logout()}>
+          <button type="button" className={`ghost ${styles.logout}`} onClick={leave}>
             <Icon name="logout" />
             Log out
           </button>
@@ -61,7 +74,7 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
           <Link href={nav[0].href} className={styles.brand}>
             <Logo onBrand={blueTopBar} />
           </Link>
-          <button type="button" className={`ghost small ${styles.topLogout}`} onClick={() => logout()}>
+          <button type="button" className={`ghost small ${styles.topLogout}`} onClick={leave}>
             <Icon name="logout" size={18} />
             Log out
           </button>
@@ -82,6 +95,12 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
       </nav>
     </div>
   );
+}
+
+// /signup sends logged-in people home, so leave the demo first
+function signUp(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault();
+  logout("/signup");
 }
 
 // a plain #main jump hides the title under the sticky top bar

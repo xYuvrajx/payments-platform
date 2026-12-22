@@ -1,0 +1,6 @@
+/* a full row under all the buttons, in a grid or a wrapping flex row */
+.error {
+  order: 1;
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
