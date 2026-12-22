@@ -132,10 +132,18 @@ export default function LandingPage() {
         <h2 id="results-title">Built for the rush, exact to the paisa</h2>
         <dl className={styles.figures}>
           <div className={styles.capacity}>
-            <dt>8.5 million</dt>
+            <dt>
+              8.5 million <span>transfers a day</span>
+            </dt>
             <dd>
-              <strong>transfers a day</strong>
-              The pace it hit in load tests, with 100 transfers arriving every second and all of them going through.
+              {/* one second of the load test: 20 by 5 dots, one for each transfer */}
+              <svg viewBox="0 0 390 90" aria-hidden="true">
+                <pattern id="transfers" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <circle cx="5" cy="5" r="5" fill="currentColor" />
+                </pattern>
+                <rect width="390" height="90" fill="url(#transfers)" />
+              </svg>
+              The pace it hit in load tests: 100 transfers every second, and every one went through.
             </dd>
           </div>
           <div>
