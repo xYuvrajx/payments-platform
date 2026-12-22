@@ -2,7 +2,7 @@
 
 A UPI-style wallet and payments platform. Customers pay each other and merchants, merchants refund and get signed webhooks, and every movement of money goes through a double-entry ledger.
 
-Try it on the [live site](https://payments-by-yuvraj.vercel.app): sign up as a customer or a merchant.
+Try it on the [live site](https://payments-by-yuvraj.vercel.app): **Try the demo** opens a ready-made account without signing up, or sign up as a customer or a merchant.
 
 <p>
   <img src="docs/demo-desktop.gif" width="75.26%" alt="On the live site in a desktop browser, Yuvraj Chaudhari logs in, sends ₹250 to a UPI ID, approves a ₹180 shop request with a PIN and opens the passbook. The shop then logs in and refunds ₹50 of that order."><img src="docs/demo-mobile.gif" width="23.64%" alt="The same steps on the live site in a phone browser, in step with the desktop recording.">
@@ -16,6 +16,7 @@ Try it on the [live site](https://payments-by-yuvraj.vercel.app): sign up as a c
 - Merchants get a signed webhook when a payment is approved, declined, expired or refunded. They can see every delivery and replay failed ones.
 - Merchant servers create, read and refund payment requests through `/v1/payment-requests` with an API key. A key is shown once and can be revoked.
 - Customers have a passbook of their latest transactions, showing the other party, the order reference and the balance after each one.
+- Visitors can try a demo. Each one gets a new customer account with a balance, a week of history and two shops waiting to be paid. It can be used until its login ends, an hour later.
 - The dashboard is one web app with a customer side and a merchant side, built for phones, tablets and laptops.
 
 ## How it works
@@ -26,7 +27,7 @@ Try it on the [live site](https://payments-by-yuvraj.vercel.app): sign up as a c
 - **Idempotency keys.** Every request that moves money or creates a payment request needs an `Idempotency-Key` header. A retry with the same key gets the first response back, and the same key on a different request gets a 422. The key is claimed in the same database transaction, so parallel copies move money once.
 - **Payment requests and refunds.** Approve, decline and expire are each one conditional `UPDATE` on a pending request, so only one can win. Approval posts a `PAYMENT` transaction. Each refund posts a `REFUND` transaction linked to the original payment; there is no refunds table. A conditional update keeps the refunded total within the amount paid.
 - **Outbox to Kafka to webhooks.** An event is saved to `outbox_events` in the same transaction as the change it describes. A relay publishes it to Kafka, keyed by merchant, and marks it sent once Kafka acknowledges it. If the merchant has set a webhook URL, a Kafka consumer records a delivery and a sender posts it, signed with HMAC-SHA256 in an `X-Pay-Signature: t=…,v1=…` header. A failed delivery is retried after 1, 5 and 30 minutes, then 2, 6, 12 and 24 hours. After that it is marked failed until the merchant replays it. A webhook URL must point at a public address, so a webhook can't reach the server itself or its private network.
-- **Rate limits.** Redis token buckets, each updated atomically by a Lua script. Every request to `/api` and `/v1` is checked before authentication: 30 a second per client IP and 200 a second in total. API keys also get 10 a second with bursts of 20, login attempts 5 a minute per email, and recipient lookups 30 a minute per customer. Over the limit, the server returns 429 with `Retry-After`. If Redis is down, requests go through.
+- **Rate limits.** Redis token buckets, each updated atomically by a Lua script. Every request to `/api` and `/v1` is checked before authentication: 30 a second per client IP and 200 a second in total. API keys also get 10 a second with bursts of 20, login attempts 5 a minute per email, recipient lookups 30 a minute per customer, and new demo accounts 6 a minute in total, with bursts of 30. Over the limit, the server returns 429 with `Retry-After`. If Redis is down, requests go through.
 - **Authentication.** Two Spring Security filter chains. People log in for a JWT that lasts an hour and use it on `/api`; merchant servers send an API key to `/v1`. API keys are stored as SHA-256 hashes, and passwords and PINs as bcrypt hashes. Five wrong PINs lock the PIN for 15 minutes.
 - **Plain SQL.** Repositories use `JdbcClient` instead of JPA, so every lock and conditional update is visible in the code. Flyway migrations own the schema. Errors come back as `ProblemDetail` JSON, with a message for each invalid field.
 

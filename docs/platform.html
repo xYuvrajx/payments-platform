@@ -219,6 +219,7 @@ li{margin-bottom:6px}
 │       │   ├── PaymentsServerApplication.java
 │       │   ├── config/          SecurityConfig (two filter chains), KafkaConfig, NativeConfig
 │       │   ├── auth/            AuthController, AuthService, JwtService, PinService, UserRepository
+│       │   ├── demo/            DemoController, DemoService (a new account with sample history for each visitor)
 │       │   ├── account/         Account, AccountRepository (wallet locks in id order)
 │       │   ├── ledger/          LedgerService (post a transaction), LedgerRepository, PassbookController
 │       │   ├── transfer/        TransferController, TransferService (add money, send, recipient lookup)
@@ -232,13 +233,14 @@ li{margin-bottom:6px}
 │       ├── main/resources/
 │       │   ├── application.yaml
 │       │   ├── ratelimit/token_bucket.lua
-│       │   └── db/migration/    V1__users_and_merchants.sql … V7__payment_links.sql
+│       │   └── db/migration/    V1__users_and_merchants.sql … V8__demo_accounts.sql
 │       └── test/java/…          TransferServiceTests, PaymentServiceTests, OutboxRelayTests,
-│                                RateLimiterTests, GlobalRateLimitTests, TestcontainersConfig
+│                                RateLimiterTests, GlobalRateLimitTests, DemoServiceTests, TestcontainersConfig
 │
 └── dashboard/                   Next.js 16, TypeScript, npm
     ├── next.config.ts           forwards /api and /v1 to payments-server
-    ├── app/                     login/: log in, or sign up as a customer or a business
+    ├── app/                     (landing)/: the public home page
+    │                            (auth)/: login, and signup as a customer or a business
     │                            (customer)/: home, home/requests, send, add-money, passbook, pay/[token]
     │                            merchant/: overview, payments, request, api-keys, webhooks
     ├── components/              AppShell, AuthGuard, AmountInput, PinInput, ConfirmDialog, …
@@ -255,7 +257,7 @@ li{margin-bottom:6px}
 <p>Each row in <code>accounts</code> has exactly one of <code>user_id</code>, <code>merchant_id</code> or <code>system_type</code>, and a check constraint enforces it. V2 creates the two system accounts: <code>TOP_UP</code> (<code>topup@pay</code>), the source of simulated deposits, and <code>PLATFORM_FEE</code> (<code>platform@pay</code>), which collects the fee.</p>
 <figure>
 <div class="wide">
-<svg viewBox="0 0 1000 545" role="img" aria-label="Tables from the Flyway migrations. V1: users, merchants and api_keys; a user owns at most one merchant, and a merchant has many API keys. V2: accounts, each owned by a user, a merchant or the system. V3: transactions and ledger_entries; each ledger entry belongs to one account and one transaction. V4: payment_requests, many per merchant. V5: outbox_events and webhook_deliveries, with at most one delivery per event. V7 gives each payment request a unique token.">
+<svg viewBox="0 0 1000 545" role="img" aria-label="Tables from the Flyway migrations. V1: users, merchants and api_keys; a user owns at most one merchant, and a merchant has many API keys. V2: accounts, each owned by a user, a merchant or the system. V3: transactions and ledger_entries; each ledger entry belongs to one account and one transaction. V4: payment_requests, many per merchant. V5: outbox_events and webhook_deliveries, with at most one delivery per event. V7 gives each payment request a unique token. V8 marks demo users.">
 <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
 <g font-size="12">
 <rect x="10" y="30" width="230" height="204" class="bt"/>
@@ -316,7 +318,7 @@ li{margin-bottom:6px}
 <table class="stack">
 <thead><tr><th>Table</th><th>Holds</th><th>Migration</th></tr></thead>
 <tbody>
-<tr><td><code>users</code></td><td>Customers and merchant owners: email, bcrypt password hash, name, role, bcrypt PIN hash (customers only), failed PIN tries and lock time</td><td>V1</td></tr>
+<tr><td><code>users</code></td><td>Customers and merchant owners: email, bcrypt password hash, name, role, bcrypt PIN hash (customers only), failed PIN tries, lock time, and whether it is a demo account</td><td>V1, V8</td></tr>
 <tr><td><code>merchants</code></td><td>Business name, its owner's login (one per merchant), webhook URL and secret. The secret is stored readable, since signing each webhook needs it.</td><td>V1</td></tr>
 <tr><td><code>api_keys</code></td><td>Merchant server keys, stored only as SHA-256 hashes, each revocable</td><td>V1</td></tr>
 <tr><td><code>accounts</code></td><td>One wallet per customer or merchant, with its UPI ID and stored balance, plus the top-up and platform fee accounts</td><td>V2</td></tr>
@@ -350,6 +352,7 @@ li{margin-bottom:6px}
 <tbody>
 <tr><td><code>POST /api/auth/signup</code></td><td>Public. Account, wallet and UPI ID, with a 4-digit PIN; returns a JWT</td></tr>
 <tr><td><code>POST /api/auth/login</code></td><td>Public. Returns a JWT that lasts an hour; merchants log in here too</td></tr>
+<tr><td><code>POST /api/auth/demo</code></td><td>Public. A new demo customer with a balance, a week of history and two pending requests; returns a JWT. It has no password, so it ends with that login</td></tr>
 <tr><td><code>GET /api/me</code></td><td>Profile, UPI ID and balance; for a merchant, also the business name</td></tr>
 <tr><td><code>POST /api/wallet/add-money</code></td><td>Simulated top-up</td></tr>
 <tr><td><code>GET /api/transfers/recipient?upiId=</code></td><td>The recipient's name, shown before sending</td></tr>
@@ -414,6 +417,7 @@ X-Pay-Signature: t=1797675303,v1=hex(HMAC-SHA256(secret, "1797675303." + body))
 <tr><td>Per API key</td><td><code>/v1</code> calls with a valid key</td><td>20, refilled 10 a second</td></tr>
 <tr><td>Per email</td><td><code>POST /api/auth/login</code></td><td>5, refilled 5 a minute</td></tr>
 <tr><td>Per customer</td><td><code>GET /api/transfers/recipient</code></td><td>30, refilled 30 a minute</td></tr>
+<tr><td>All visitors</td><td><code>POST /api/auth/demo</code></td><td>30, refilled 6 a minute</td></tr>
 </tbody>
 </table>
 <p class="mut" style="margin-top:12px">PIN tries are counted in PostgreSQL, not Redis: the fifth wrong PIN in a row locks it for 15 minutes.</p>
