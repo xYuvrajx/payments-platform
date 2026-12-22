@@ -14,7 +14,7 @@ export default function Logo({ onBrand = false }: { onBrand?: boolean }) {
           strokeLinejoin="round"
         />
       </svg>
-      payments-platform
+      payments-by-yuvraj
     </span>
   );
 }

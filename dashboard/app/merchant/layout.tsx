@@ -4,7 +4,7 @@ import AuthGuard from "@/components/AuthGuard";
 
 // with a plain string, child pages lose the title suffix
 export const metadata: Metadata = {
-  title: { default: "Overview", template: "%s · payments-platform" },
+  title: { default: "Overview", template: "%s · payments-by-yuvraj" },
 };
 
 const NAV: NavItem[] = [

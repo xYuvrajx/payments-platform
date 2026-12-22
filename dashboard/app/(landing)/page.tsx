@@ -12,7 +12,7 @@ import styles from "./page.module.css";
 const REPO = "https://github.com/xYuvrajx/payments-platform";
 
 export const metadata: Metadata = {
-  title: { absolute: "payments-platform · a UPI-style wallet with a double-entry ledger" },
+  title: { absolute: "payments-by-yuvraj · a UPI-style wallet with a double-entry ledger" },
   description: "Pay people and shops with a 4-digit PIN, and see where every rupee went. Try it with demo money, no sign-up needed.",
 };
 
