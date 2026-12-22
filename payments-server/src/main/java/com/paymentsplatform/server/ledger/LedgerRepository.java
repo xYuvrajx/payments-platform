@@ -27,6 +27,21 @@ public class LedgerRepository {
                 .update();
     }
 
+    // spreads demo history over a week; nothing else changes a posted entry
+    public void backdateLatest(Long accountId, String age) {
+        jdbc.sql("""
+                        WITH latest AS (
+                            SELECT transaction_id FROM ledger_entries WHERE account_id = :account ORDER BY id DESC LIMIT 1
+                        ), entries AS (
+                            UPDATE ledger_entries SET created_at = now() - CAST(:age AS interval) WHERE transaction_id = (SELECT transaction_id FROM latest)
+                        )
+                        UPDATE transactions SET created_at = now() - CAST(:age AS interval) WHERE id = (SELECT transaction_id FROM latest)
+                        """)
+                .param("account", accountId)
+                .param("age", age)
+                .update();
+    }
+
     public List<PassbookEntry> findPassbook(Long accountId, int limit) {
         return jdbc.sql("""
                         SELECT e.id, e.transaction_id, t.type, e.amount_paise, e.balance_after, e.created_at,

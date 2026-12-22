@@ -53,7 +53,8 @@ public final class AuthDto {
             Role role,
             String upiId,
             long balancePaise,
-            String businessName
+            String businessName,
+            boolean demo
     ) {
     }
 }

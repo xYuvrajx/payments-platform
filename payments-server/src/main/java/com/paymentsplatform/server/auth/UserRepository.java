@@ -26,6 +26,18 @@ public class UserRepository {
                 .single();
     }
 
+    // 'no login' is not a bcrypt hash, so the account ends with its first token
+    public Long createDemoCustomer(String email, String name, String pinHash) {
+        return jdbc.sql("""
+                        INSERT INTO users (email, password_hash, name, role, pin_hash, demo)
+                        VALUES (?, 'no login', ?, 'CUSTOMER', ?, true)
+                        RETURNING id
+                        """)
+                .params(email, name, pinHash)
+                .query(Long.class)
+                .single();
+    }
+
     public Optional<User> findById(Long id) {
         return jdbc.sql("SELECT * FROM users WHERE id = ?").param(id).query(User.class).optional();
     }

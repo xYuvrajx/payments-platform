@@ -35,6 +35,11 @@ public class RateLimiter {
         take("login:" + email, 5, 5.0 / 60);
     }
 
+    // one bucket for everyone: the dashboard's proxy hides visitors' addresses
+    public void checkDemo() {
+        take("demo", 30, 0.1);
+    }
+
     // limits scraping names by guessing UPI IDs
     public void checkRecipientLookup(Long userId) {
         take("recipient-lookup:" + userId, 30, 0.5);

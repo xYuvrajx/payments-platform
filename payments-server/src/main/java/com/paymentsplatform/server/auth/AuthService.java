@@ -80,12 +80,12 @@ public class AuthService {
 
         if (user.role() == Role.CUSTOMER) {
             Account account = accounts.findByUserId(userId).orElseThrow();
-            return new MeResponse(user.id(), user.email(), user.name(), user.role(), account.upiId(), account.balancePaise(), null);
+            return new MeResponse(user.id(), user.email(), user.name(), user.role(), account.upiId(), account.balancePaise(), null, user.demo());
         }
 
         Merchant merchant = merchants.findByOwnerUserId(userId).orElseThrow();
         Account account = accounts.findByMerchantId(merchant.id()).orElseThrow();
-        return new MeResponse(user.id(), user.email(), user.name(), user.role(), account.upiId(), account.balancePaise(), merchant.name());
+        return new MeResponse(user.id(), user.email(), user.name(), user.role(), account.upiId(), account.balancePaise(), merchant.name(), user.demo());
     }
 
     // BCrypt limit is 72 bytes, not chars

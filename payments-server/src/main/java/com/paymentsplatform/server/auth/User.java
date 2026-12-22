@@ -11,7 +11,8 @@ public record User(
         String pinHash,
         int failedPinAttempts,
         Instant pinLockedUntil,
-        Instant createdAt
+        Instant createdAt,
+        boolean demo
 ) {
     public enum Role { CUSTOMER, MERCHANT }
 }
