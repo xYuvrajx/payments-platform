@@ -59,7 +59,8 @@ li{margin-bottom:6px}
 .code button:focus-visible,nav a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 32px;margin-top:16px}
 .dec div{padding:12px 0;border-bottom:1px solid var(--rule)}
-.dec b{display:block}
+.dec h3{font-size:16px;font-weight:700;margin:0}
+.dec p{max-width:none;margin:0}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -547,7 +548,31 @@ VALUES (:merchant_id, 'payment.approved', :json);</pre>
 <section class="band" id="decisions">
 <div class="in">
 <h2>Decisions</h2>
-<div class="dec" id="decrows"></div>
+<div class="dec">
+<div><h3>One app, not microservices</h3><p class="mut">A money move happens in one database transaction. Splitting services would turn that into a distributed problem.</p></div>
+<div><h3>Plain SQL with JdbcClient</h3><p class="mut">Locks and conditional updates are visible in the code. JPA writes its SQL later, at flush time, which would hide the locking and row counts this design depends on.</p></div>
+<div><h3>Stored balance plus ledger rows</h3><p class="mut">Reads are fast, and the rows prove every paisa. The tests check that each wallet's stored balance equals the sum of its ledger rows.</p></div>
+<div><h3>System balances come from the ledger</h3><p class="mut">The top-up and fee accounts keep a stored balance of zero and are never locked, so payments record fees without queuing on a shared row.</p></div>
+<div><h3>Row locks in account-ID order</h3><p class="mut">FOR UPDATE stops two transfers from overdrawing; the fixed order stops them deadlocking.</p></div>
+<div><h3>Ledger rejects a repeated account</h3><p class="mut">post() refuses a transaction that lists the same account twice; the second row would be worked out from a stale balance.</p></div>
+<div><h3>Idempotency keys in PostgreSQL</h3><p class="mut">The key commits or rolls back with the money move. In Redis the two could disagree after a crash.</p></div>
+<div><h3>One conditional UPDATE per state change</h3><p class="mut">WHERE status = 'PENDING' lets approve, decline and expire race safely without extra locks.</p></div>
+<div><h3>2% fee, rounded half-up to whole paise</h3><p class="mut">Integer maths, no floats: fee = (amount × 200 + 5,000) / 10,000 in paise. On ₹499 the customer pays ₹499, the merchant gets ₹489.02 and the platform ₹9.98.</p></div>
+<div><h3>The platform keeps the fee on refunds</h3><p class="mut">A full or partial refund moves only the refunded amount from the merchant back to the customer, so refunds need no fee maths.</p></div>
+<div><h3>Refunds link to the original payment</h3><p class="mut">One PAYMENT can have many REFUND transactions, each with its own ledger rows. There is no refunds table.</p></div>
+<div><h3>Direct transfers go to customers only</h3><p class="mut">Merchants are paid only through payment requests, so no merchant payment skips the fee.</p></div>
+<div><h3>Payment links are requests without a customer</h3><p class="mut">They share the table, the /pay page and the approval path. The approving UPDATE records the payer, so only one customer can pay a link, and a link can't be declined.</p></div>
+<div><h3>Transactional outbox</h3><p class="mut">Writing the event in the same transaction avoids the dual write: no lost events, no events for rolled-back payments.</p></div>
+<div><h3>Kafka between the outbox and webhooks</h3><p class="mut">Events are keyed by merchant, so one merchant's events stay in order on one partition, and other consumers can read the same topic.</p></div>
+<div><h3>Webhooks: HMAC, backoff, DEAD, replay</h3><p class="mut">The signature proves who sent it; the timestamp lets the receiver reject replays; growing waits don't hammer a merchant that is down.</p></div>
+<div><h3>Redis token buckets, checked first</h3><p class="mut">Atomic in one Lua script. The per-IP and global buckets run before authentication, so a throttled /v1 call never looks up its key in PostgreSQL. If Redis is down, requests go through rather than fail.</p></div>
+<div><h3>JWT for people, API keys for servers, bcrypt PIN</h3><p class="mut">Two Spring Security filter chains: /v1/** checks API keys, everything else checks JWTs. A login lasts an hour, and the PIN locks for 15 minutes after 5 wrong tries.</p></div>
+<div><h3>PIN is exactly 4 digits</h3><p class="mut">Kept as a string, so leading zeros such as 0042 stay; six digits are rejected.</p></div>
+<div><h3>UPI IDs end in @pay</h3><p class="mut">Like name@pay for customers and shop@pay for merchants: 3 to 30 lowercase letters, digits or dots.</p></div>
+<div><h3>One Next.js app, two areas</h3><p class="mut">Customers and merchants sign up and do everything in the same web app; merchant servers use /v1 directly.</p></div>
+<div><h3>Native image on a small VM</h3><p class="mut">The server is a GraalVM native binary with a 128 MB heap, so it shares a 1 GB VM with PostgreSQL, Redis and feature-flags.</p></div>
+<div><h3>Tests cover what can lose money</h3><p class="mut">Ledger, transfers, idempotency, payment requests and links, refunds, the outbox relay and rate limits. Most run against real PostgreSQL, Kafka and Redis in Testcontainers.</p></div>
+</div>
 </div>
 </section>
 
@@ -568,39 +593,10 @@ VALUES (:merchant_id, 'payment.approved', :json);</pre>
 </section>
 
 <script>
-{
-const dec=[
-["One app, not microservices","A money move happens in one database transaction. Splitting services would turn that into a distributed problem."],
-["Plain SQL with JdbcClient","Locks and conditional updates are visible in the code. JPA writes its SQL later, at flush time, which would hide the locking and row counts this design depends on."],
-["Stored balance plus ledger rows","Reads are fast, and the rows prove every paisa. The tests check that each wallet's stored balance equals the sum of its ledger rows."],
-["System balances come from the ledger","The top-up and fee accounts keep a stored balance of zero and are never locked, so payments record fees without queuing on a shared row."],
-["Row locks in account-ID order","FOR UPDATE stops two transfers from overdrawing; the fixed order stops them deadlocking."],
-["Ledger rejects a repeated account","post() refuses a transaction that lists the same account twice; the second row would be worked out from a stale balance."],
-["Idempotency keys in PostgreSQL","The key commits or rolls back with the money move. In Redis the two could disagree after a crash."],
-["One conditional UPDATE per state change","WHERE status = 'PENDING' lets approve, decline and expire race safely without extra locks."],
-["2% fee, rounded half-up to whole paise","Integer maths, no floats: fee = (amount × 200 + 5,000) / 10,000 in paise. On ₹499 the customer pays ₹499, the merchant gets ₹489.02 and the platform ₹9.98."],
-["The platform keeps the fee on refunds","A full or partial refund moves only the refunded amount from the merchant back to the customer, so refunds need no fee maths."],
-["Refunds link to the original payment","One PAYMENT can have many REFUND transactions, each with its own ledger rows. There is no refunds table."],
-["Direct transfers go to customers only","Merchants are paid only through payment requests, so no merchant payment skips the fee."],
-["Payment links are requests without a customer","They share the table, the /pay page and the approval path. The approving UPDATE records the payer, so only one customer can pay a link, and a link can't be declined."],
-["Transactional outbox","Writing the event in the same transaction avoids the dual write: no lost events, no events for rolled-back payments."],
-["Kafka between the outbox and webhooks","Events are keyed by merchant, so one merchant's events stay in order on one partition, and other consumers can read the same topic."],
-["Webhooks: HMAC, backoff, DEAD, replay","The signature proves who sent it; the timestamp lets the receiver reject replays; growing waits don't hammer a merchant that is down."],
-["Redis token buckets, checked first","Atomic in one Lua script. The per-IP and global buckets run before authentication, so a throttled /v1 call never looks up its key in PostgreSQL. If Redis is down, requests go through rather than fail."],
-["JWT for people, API keys for servers, bcrypt PIN","Two Spring Security filter chains: /v1/** checks API keys, everything else checks JWTs. A login lasts an hour, and the PIN locks for 15 minutes after 5 wrong tries."],
-["PIN is exactly 4 digits","Kept as a string, so leading zeros such as 0042 stay; six digits are rejected."],
-["UPI IDs end in @pay","Like name@pay for customers and shop@pay for merchants: 3 to 30 lowercase letters, digits or dots."],
-["One Next.js app, two areas","Customers and merchants sign up and do everything in the same web app; merchant servers use /v1 directly."],
-["Native image on a small VM","The server is a GraalVM native binary with a 128 MB heap, so it shares a 1 GB VM with PostgreSQL, Redis and feature-flags."],
-["Tests cover what can lose money","Ledger, transfers, idempotency, payment requests and links, refunds, the outbox relay and rate limits. Most run against real PostgreSQL, Kafka and Redis in Testcontainers."]
-];
-document.getElementById('decrows').innerHTML=dec.map(([h,t])=>`<div><b>${h}</b><span class="mut">${t}</span></div>`).join('');
-
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
 try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}
 setTimeout(()=>{b.textContent='Copy'},1600);
 }));
-}
 </script>
 </body>
 </html>
