@@ -57,11 +57,11 @@ export default function AskAssistant({ className, children }: { className?: stri
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
-        aria-label="Ask about this project"
+        aria-label="Ask AI about this"
       >
         <div className={styles.body}>
           <div className={styles.head}>
-            <h2>Ask about this project</h2>
+            <h2>Ask AI about this</h2>
             <button type="button" className={`ghost ${styles.close}`} onClick={() => dialog.current?.close()} aria-label="Close">
               <Icon name="close" />
             </button>

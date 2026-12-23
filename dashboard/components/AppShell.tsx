@@ -60,7 +60,7 @@ export default function AppShell({ nav, assistant, children }: { nav: NavItem[];
           ))}
         </nav>
 
-        {assistant && <AskAssistant className={`ghost ${styles.ask}`}>Ask about this project</AskAssistant>}
+        {assistant && <AskAssistant className={`ghost ${styles.ask}`}>Ask AI</AskAssistant>}
 
         <div className={styles.account}>
           <p className={styles.accountName}>{me.businessName ?? me.name}</p>
@@ -80,7 +80,7 @@ export default function AppShell({ nav, assistant, children }: { nav: NavItem[];
           <div className={styles.topActions}>
             {assistant && (
               <AskAssistant className={`ghost small ${styles.topButton}`}>
-                <span>Ask</span>
+                <span>Ask AI</span>
               </AskAssistant>
             )}
             <button type="button" className={`ghost small ${styles.topButton}`} onClick={leave}>

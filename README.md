@@ -59,7 +59,7 @@ You'll need Java 25, Node.js 24 with npm, and Docker Compose. Run these commands
 
 The server runs on port 8092, and Flyway creates the tables on first start. The dashboard forwards `/api` and `/v1` to `PAYMENTS_SERVER_URL`, which defaults to `http://localhost:8092`. The ports for PostgreSQL (5432), Kafka (9092), Redis (6379) and the server come from `payments-server/.env.local`. Compose names its containers `payments-platform-dev-postgres`, `-kafka` and `-redis`. PostgreSQL and Kafka keep their data in named volumes; Redis keeps nothing on disk.
 
-The "Ask about this project" button is optional, and hidden until you set it up. It needs [docs-assistant](https://github.com/xYuvrajx/docs-assistant) running: copy `dashboard/.env.example` to `dashboard/.env.local`, and fill in its address and API key.
+The "Ask AI about this" button is optional, and hidden until you set it up. It needs [docs-assistant](https://github.com/xYuvrajx/docs-assistant) running: copy `dashboard/.env.example` to `dashboard/.env.local`, and fill in its address and API key.
 
 To try a payment, sign up a customer and a merchant in the dashboard, and add money as the customer. The dashboard keeps one login per browser, so use a private window for the second account, or log out and back in. As the merchant, request a payment from the customer's UPI ID. It shows up on the customer's home screen. Open it there and approve it with the customer's PIN.
 

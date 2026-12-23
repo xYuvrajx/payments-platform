@@ -517,6 +517,11 @@
   margin-left: -4px;
 }
 
+/* so the button never sits on the last links */
+.footer:has(~ .ask) {
+  padding-bottom: 88px;
+}
+
 @media (hover: hover) {
   .ask:hover:not([aria-disabled="true"]) {
     background: var(--brand-soft);

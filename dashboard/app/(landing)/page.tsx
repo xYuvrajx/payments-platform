@@ -182,7 +182,7 @@ export default function LandingPage() {
 
       {hasAssistant && (
         <AskAssistant className={styles.ask}>
-          Ask<span> about this project</span>
+          Ask AI<span> about this</span>
         </AskAssistant>
       )}
     </>
