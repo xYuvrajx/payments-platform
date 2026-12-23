@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AppShell, { type NavItem } from "@/components/AppShell";
 import AuthGuard from "@/components/AuthGuard";
+import { hasAssistant } from "@/lib/assistant";
 
 // with a plain string, child pages lose the title suffix
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ const NAV: NavItem[] = [
 export default function MerchantLayout({ children }: LayoutProps<"/merchant">) {
   return (
     <AuthGuard role="MERCHANT">
-      <AppShell nav={NAV}>{children}</AppShell>
+      <AppShell nav={NAV} assistant={hasAssistant}>{children}</AppShell>
     </AuthGuard>
   );
 }

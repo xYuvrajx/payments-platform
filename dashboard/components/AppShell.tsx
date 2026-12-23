@@ -4,6 +4,7 @@ import type { MouseEvent, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DEMO_PIN, logout } from "@/lib/api";
+import AskAssistant from "./AskAssistant";
 import { useMe } from "./AuthGuard";
 import Icon, { type IconName } from "./Icon";
 import Logo from "./Logo";
@@ -16,7 +17,7 @@ export type NavItem = {
   icon: IconName;
 };
 
-export default function AppShell({ nav, children }: { nav: NavItem[]; children: ReactNode }) {
+export default function AppShell({ nav, assistant, children }: { nav: NavItem[]; assistant: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const { me } = useMe();
 
@@ -59,6 +60,8 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
           ))}
         </nav>
 
+        {assistant && <AskAssistant className={`ghost ${styles.ask}`}>Ask about this project</AskAssistant>}
+
         <div className={styles.account}>
           <p className={styles.accountName}>{me.businessName ?? me.name}</p>
           <p className="hint">{me.upiId}</p>
@@ -74,10 +77,17 @@ export default function AppShell({ nav, children }: { nav: NavItem[]; children: 
           <Link href={nav[0].href} className={styles.brand}>
             <Logo onBrand={blueTopBar} />
           </Link>
-          <button type="button" className={`ghost small ${styles.topLogout}`} onClick={leave}>
-            <Icon name="logout" size={18} />
-            Log out
-          </button>
+          <div className={styles.topActions}>
+            {assistant && (
+              <AskAssistant className={`ghost small ${styles.topButton}`}>
+                <span>Ask</span>
+              </AskAssistant>
+            )}
+            <button type="button" className={`ghost small ${styles.topButton}`} onClick={leave}>
+              <Icon name="logout" size={18} />
+              <span>Log out</span>
+            </button>
+          </div>
         </div>
       </header>
 

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import AskAssistant from "@/components/AskAssistant";
 import DemoButton from "@/components/DemoButton";
 import Logo from "@/components/Logo";
+import { hasAssistant } from "@/lib/assistant";
 import PaymentPlay from "./PaymentPlay";
 import customerHome from "./images/customer-home.webp";
 import customerPay from "./images/customer-pay.webp";
@@ -177,6 +179,12 @@ export default function LandingPage() {
           </p>
         </div>
       </footer>
+
+      {hasAssistant && (
+        <AskAssistant className={styles.ask}>
+          Ask<span> about this project</span>
+        </AskAssistant>
+      )}
     </>
   );
 }

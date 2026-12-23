@@ -1,5 +1,6 @@
 import AppShell, { type NavItem } from "@/components/AppShell";
 import AuthGuard from "@/components/AuthGuard";
+import { hasAssistant } from "@/lib/assistant";
 
 const NAV: NavItem[] = [
   { href: "/home", label: "Home", icon: "home" },
@@ -11,7 +12,7 @@ const NAV: NavItem[] = [
 export default function CustomerLayout({ children }: LayoutProps<"/">) {
   return (
     <AuthGuard role="CUSTOMER">
-      <AppShell nav={NAV}>{children}</AppShell>
+      <AppShell nav={NAV} assistant={hasAssistant}>{children}</AppShell>
     </AuthGuard>
   );
 }
