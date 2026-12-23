@@ -1,0 +1,28 @@
+name: docs-reindex
+
+# tells docs-assistant to read the docs again after they change
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - docs/platform.html
+  workflow_dispatch:
+
+concurrency:
+  group: docs-reindex
+  cancel-in-progress: true
+
+jobs:
+  reindex:
+    runs-on: ubuntu-24.04
+    steps:
+      # GitHub can serve the old file for 5 minutes after a push
+      - run: sleep 330
+      - name: Reindex
+        env:
+          API_KEY: ${{ secrets.DOCS_ASSISTANT_API_KEY }}
+        run: |
+          curl --fail --silent --show-error -X POST -H "X-Api-Key: $API_KEY" \
+            --retry 5 --retry-delay 35 --retry-all-errors --max-time 600 \
+            https://92.4.94.120:8083/reindex
