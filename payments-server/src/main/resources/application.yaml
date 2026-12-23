@@ -1,9 +1,9 @@
 spring:
   config:
     import:
-      - optional:file:../.env[.properties]
-      # IntelliJ starts from the repo root, last one wins
-      - optional:file:.env[.properties]
+      - optional:file:.env.local[.properties]
+      # IntelliJ starts from the repo root
+      - optional:file:payments-server/.env.local[.properties]
   application:
     name: payments-server
   datasource:

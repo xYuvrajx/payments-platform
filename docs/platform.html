@@ -189,7 +189,7 @@ li{margin-bottom:6px}
 <tr><td>Errors</td><td>ProblemDetail from a <code>GlobalExceptionHandler</code></td><td>Every error is JSON with a status and a detail; validation errors also name each field</td></tr>
 <tr><td>Dashboard</td><td>Next.js 16, TypeScript, CSS modules, IBM Plex Sans: white, one blue for actions, green only for money coming in</td><td>Money in and out also shows + or − and an arrow, so colour is never the only signal</td></tr>
 <tr><td>Tests</td><td>JUnit, with PostgreSQL, Kafka and Redis in Testcontainers</td><td>The code that can lose money runs against the real services</td></tr>
-<tr><td>Containers</td><td>Docker Compose for PostgreSQL, Kafka and Redis; one <code>.env</code> for Compose and Spring</td><td>Ports, database and Kafka settings, and the JWT secret stay in one git-ignored file</td></tr>
+<tr><td>Containers</td><td>Docker Compose for PostgreSQL, Kafka and Redis; one <code>payments-server/.env.local</code> for Compose and Spring</td><td>Ports, database and Kafka settings, and the JWT secret stay in one git-ignored file</td></tr>
 </tbody>
 </table>
 </div>
@@ -204,7 +204,6 @@ li{margin-bottom:6px}
 ├── pom.xml                      parent: Spring Boot 4.2, Java 25, one module
 ├── mvnw, mvnw.cmd, .mvn/        Maven wrapper
 ├── compose.yaml                 PostgreSQL, Kafka and Redis for local work
-├── .env.example                 local settings; copied to a git-ignored .env
 ├── LICENSE                      MIT
 ├── README.md
 ├── .github/workflows/
@@ -215,6 +214,7 @@ li{margin-bottom:6px}
 │
 ├── payments-server/
 │   ├── pom.xml                  adds the GraalVM native plugin
+│   ├── .env.example             local settings; copied to a git-ignored .env.local
 │   └── src/
 │       ├── main/java/com/paymentsplatform/server/
 │       │   ├── PaymentsServerApplication.java
@@ -516,12 +516,12 @@ VALUES (:merchant_id, 'payment.approved', :json);</pre>
 <table class="stack">
 <thead><tr><th>What</th><th>In Docker</th><th>How it starts</th></tr></thead>
 <tbody>
-<tr><td>Server</td><td>PostgreSQL, Kafka, Redis</td><td><code>docker compose up -d</code>, then <code>./mvnw -pl payments-server spring-boot:run</code> or Run in IntelliJ; DevTools restarts it on change</td></tr>
+<tr><td>Server</td><td>PostgreSQL, Kafka, Redis</td><td><code>docker compose --env-file payments-server/.env.local up -d</code>, then <code>./mvnw -pl payments-server spring-boot:run</code> or Run in IntelliJ; DevTools restarts it on change</td></tr>
 <tr><td>Dashboard</td><td>Nothing</td><td><code>npm --prefix dashboard ci</code>, then <code>npm --prefix dashboard run dev</code></td></tr>
 <tr><td>Tests</td><td>Testcontainers</td><td><code>./mvnw test</code>; containers named <code>payments-platform-test-postgres</code>, <code>-kafka</code> and <code>-redis</code>, labelled <code>temp=true</code>, with data on tmpfs. The dashboard's tests run with <code>node --test dashboard/tests/money.test.mjs</code>.</td></tr>
 </tbody>
 </table>
-<p style="margin-top:16px">Compose names its containers <code>payments-platform-dev-postgres</code>, <code>-kafka</code> and <code>-redis</code>. PostgreSQL and Kafka keep their data in named volumes labelled <code>keep=true</code>. Redis keeps nothing: saving is off and <code>/data</code> is on tmpfs, since rate-limit counters can be lost. One git-ignored <code>.env</code>, copied from <code>.env.example</code>, is read by Compose, the server and the tests. It holds the ports (<code>POSTGRES_PORT</code>, <code>KAFKA_PORT</code>, <code>REDIS_PORT</code>; 5432, 9092 and 6379 in the example), the database settings, the Kafka host and login (<code>KAFKA_HOST</code>, <code>KAFKA_SECURITY_PROTOCOL</code>, <code>KAFKA_USERNAME</code>, <code>KAFKA_PASSWORD</code>) and <code>JWT_SECRET</code>, a random string of at least 32 bytes. The server listens on 8092 unless <code>SERVER_PORT</code> says otherwise, and the dashboard on 3000. The dashboard forwards <code>/api</code> and <code>/v1</code> to <code>PAYMENTS_SERVER_URL</code>, which defaults to <code>http://localhost:8092</code>. Docker must be running for Compose and for the tests.</p>
+<p style="margin-top:16px">Compose names its containers <code>payments-platform-dev-postgres</code>, <code>-kafka</code> and <code>-redis</code>. PostgreSQL and Kafka keep their data in named volumes labelled <code>keep=true</code>. Redis keeps nothing: saving is off and <code>/data</code> is on tmpfs, since rate-limit counters can be lost. One git-ignored <code>payments-server/.env.local</code>, copied from <code>payments-server/.env.example</code>, is read by Compose, the server and the tests. It holds the ports (<code>POSTGRES_PORT</code>, <code>KAFKA_PORT</code>, <code>REDIS_PORT</code>; 5432, 9092 and 6379 in the example), the database settings, the Kafka host and login (<code>KAFKA_HOST</code>, <code>KAFKA_SECURITY_PROTOCOL</code>, <code>KAFKA_USERNAME</code>, <code>KAFKA_PASSWORD</code>) and <code>JWT_SECRET</code>, a random string of at least 32 bytes. The server listens on 8092 unless <code>SERVER_PORT</code> says otherwise, and the dashboard on 3000. The dashboard forwards <code>/api</code> and <code>/v1</code> to <code>PAYMENTS_SERVER_URL</code>, which defaults to <code>http://localhost:8092</code>. Docker must be running for Compose and for the tests.</p>
 </div>
 </section>
 

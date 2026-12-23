@@ -42,11 +42,11 @@ For the architecture, database, API, main flows, money rules and design decision
 
 You'll need Java 25, Node.js 24 with npm, and Docker Compose. Run these commands from the repository root.
 
-1. Copy `.env.example` to `.env` and set `JWT_SECRET` to a random string of at least 32 bytes, for example from `openssl rand -base64 48`. Docker Compose and the server both read this file.
+1. Copy `payments-server/.env.example` to `payments-server/.env.local` and set `JWT_SECRET` to a random string of at least 32 bytes, for example from `openssl rand -base64 48`. Docker Compose and the server both read this file.
 2. Start PostgreSQL, Kafka and Redis, then the server.
 
    ```sh
-   docker compose up -d
+   docker compose --env-file payments-server/.env.local up -d
    ./mvnw -pl payments-server spring-boot:run
    ```
 
@@ -57,7 +57,7 @@ You'll need Java 25, Node.js 24 with npm, and Docker Compose. Run these commands
    npm --prefix dashboard run dev
    ```
 
-The server runs on port 8092, and Flyway creates the tables on first start. The dashboard forwards `/api` and `/v1` to `PAYMENTS_SERVER_URL`, which defaults to `http://localhost:8092`. The ports for PostgreSQL (5432), Kafka (9092), Redis (6379) and the server come from `.env`. Compose names its containers `payments-platform-dev-postgres`, `-kafka` and `-redis`. PostgreSQL and Kafka keep their data in named volumes; Redis keeps nothing on disk.
+The server runs on port 8092, and Flyway creates the tables on first start. The dashboard forwards `/api` and `/v1` to `PAYMENTS_SERVER_URL`, which defaults to `http://localhost:8092`. The ports for PostgreSQL (5432), Kafka (9092), Redis (6379) and the server come from `payments-server/.env.local`. Compose names its containers `payments-platform-dev-postgres`, `-kafka` and `-redis`. PostgreSQL and Kafka keep their data in named volumes; Redis keeps nothing on disk.
 
 To try a payment, sign up a customer and a merchant in the dashboard, and add money as the customer. The dashboard keeps one login per browser, so use a private window for the second account, or log out and back in. As the merchant, request a payment from the customer's UPI ID. It shows up on the customer's home screen. Open it there and approve it with the customer's PIN.
 
@@ -67,7 +67,7 @@ To try a payment, sign up a customer and a merchant in the dashboard, and add mo
 ./mvnw test
 ```
 
-The tests start their own PostgreSQL, Kafka and Redis with Testcontainers, so Docker must be running. Like the server, they read `.env`, so create it first (step 1 of Run locally). They focus on the ways money could go wrong: parallel transfers keep every wallet balanced, a retried request moves money once, an approval racing an expiry or another approval has one winner, and parallel refunds never exceed the payment. Others cover the rate limits, the outbox relay and webhook deliveries. The test containers are named `payments-platform-test-*` and keep their data in memory.
+The tests start their own PostgreSQL, Kafka and Redis with Testcontainers, so Docker must be running. Like the server, they read `payments-server/.env.local`, so create it first (step 1 of Run locally). They focus on the ways money could go wrong: parallel transfers keep every wallet balanced, a retried request moves money once, an approval racing an expiry or another approval has one winner, and parallel refunds never exceed the payment. Others cover the rate limits, the outbox relay and webhook deliveries. The test containers are named `payments-platform-test-*` and keep their data in memory.
 
 `node --test dashboard/tests/money.test.mjs` checks the dashboard's time formatting, rupee parsing and fee rounding.
 
