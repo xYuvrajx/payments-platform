@@ -1,4 +1,4 @@
-name: payments-server-native
+name: publish-native-to-vm
 
 on:
   push:
@@ -7,11 +7,11 @@ on:
       - payments-server/**
       - pom.xml
       - .mvn/**
-      - .github/workflows/payments-server-native.yml
+      - .github/workflows/publish-native-to-vm.yml
   workflow_dispatch:
 
 concurrency:
-  group: payments-server-native
+  group: publish-native-to-vm
   cancel-in-progress: false
 
 jobs:

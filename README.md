@@ -91,6 +91,6 @@ Measured on 20 December 2026 with the server on the JVM (Java 25, default settin
 
 ## Deployment
 
-On every push to `main` that changes the server, GitHub Actions ([payments-server-native.yml](.github/workflows/payments-server-native.yml)) compiles payments-server to a GraalVM native image and copies it to an Oracle Cloud Always Free VM with 1 GB of RAM. An install script swaps in the new binary and rolls back if the health check fails. The server runs as a systemd service with a 128 MB heap, listening only on localhost port 8092. Caddy serves it over HTTPS on port 8082 with a Let's Encrypt certificate for the VM's IP address.
+On every push to `main` that changes the server, GitHub Actions ([publish-native-to-vm.yml](.github/workflows/publish-native-to-vm.yml)) compiles payments-server to a GraalVM native image and copies it to an Oracle Cloud Always Free VM with 1 GB of RAM. An install script swaps in the new binary and rolls back if the health check fails. The server runs as a systemd service with a 128 MB heap, listening only on localhost port 8092. Caddy serves it over HTTPS on port 8082 with a Let's Encrypt certificate for the VM's IP address.
 
 The same VM and Caddy also serve the feature-flags project. PostgreSQL and Redis run there too: one PostgreSQL server with a separate database for each project, and Redis with no persistence, since it holds only rate-limit counters. Kafka is a managed free-tier cluster, and the dashboard is on Vercel.

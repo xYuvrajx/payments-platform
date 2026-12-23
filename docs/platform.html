@@ -207,7 +207,8 @@ li{margin-bottom:6px}
 ├── LICENSE                      MIT
 ├── README.md
 ├── .github/workflows/
-│   └── payments-server-native.yml   native build and deploy
+│   ├── publish-native-to-vm.yml   native build and deploy
+│   └── docs-reindex.yml           tells docs-assistant when the docs change
 ├── docs/platform.html           this page
 ├── docs/demo-desktop.gif        recording of the dashboard
 ├── docs/demo-mobile.gif         the same recording on a phone
@@ -531,7 +532,7 @@ VALUES (:merchant_id, 'payment.approved', :json);</pre>
 <div class="cols">
 <div>
 <h3>Build and release</h3>
-<p>Every push to main that changes the server or its build starts <code>.github/workflows/payments-server-native.yml</code>, and it can also be run by hand. GitHub Actions compiles payments-server to a GraalVM native image on Ubuntu 24.04, which matches the VM's glibc. The build skips the tests. Only a run on main copies the binary to the VM, where an install script swaps it in and rolls back to the previous binary if the health check fails.</p>
+<p>Every push to main that changes the server or its build starts <code>.github/workflows/publish-native-to-vm.yml</code>, and it can also be run by hand. GitHub Actions compiles payments-server to a GraalVM native image on Ubuntu 24.04, which matches the VM's glibc. The build skips the tests. Only a run on main copies the binary to the VM, where an install script swaps it in and rolls back to the previous binary if the health check fails.</p>
 </div>
 <div>
 <h3>On the VM</h3>
