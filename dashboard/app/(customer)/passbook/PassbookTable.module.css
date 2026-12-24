@@ -9,6 +9,10 @@
 }
 
 @container (min-width: 600px) {
+  .table {
+    table-layout: fixed;
+  }
+
   .table tbody:first-of-type .day th {
     padding-top: 12px;
   }

@@ -1,8 +1,15 @@
+/* two rings, so one shows on white and one on blue */
+.button:focus-visible {
+  outline: 2px solid var(--on-brand);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--brand);
+}
+
 .dialog {
   width: calc(100% - 32px);
   max-width: 480px;
   max-height: min(640px, calc(100dvh - 48px));
-  /* in the corner, so the input stays put while answers grow upwards */
+  /* the input stays put while answers grow upwards */
   margin: auto 24px 24px auto;
   padding: 0;
   overflow: hidden;

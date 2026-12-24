@@ -13,7 +13,7 @@ export default function RequestList({ requests, now }: { requests: PaymentReques
           <li key={request.id}>
             <Link href={`/pay/${request.token}`} className={styles.row}>
               <span className={styles.tile} aria-hidden="true">
-                {request.merchantName.charAt(0).toUpperCase()}
+                {[...request.merchantName][0].toUpperCase()}
               </span>
               <span className={styles.text}>
                 <span className={styles.merchant}>{request.merchantName}</span>

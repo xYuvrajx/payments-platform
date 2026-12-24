@@ -22,6 +22,8 @@ export default function WebhooksPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [deliveriesNotice, setDeliveriesNotice] = useState("");
+  const [replayError, setReplayError] = useState<{ id?: number; message: string } | null>(null);
+  const [secretNotice, setSecretNotice] = useState("");
   const [deliveriesError, setDeliveriesError] = useState("");
   const [settingsError, setSettingsError] = useState("");
   const [error, setError] = useState("");
@@ -45,7 +47,7 @@ export default function WebhooksPage() {
     try {
       const loaded = await api<WebhookSettings>("/merchant/webhook");
       setSettings(loaded);
-      setUrl(loaded.url ?? "");
+      setUrl((typed) => typed || (loaded.url ?? ""));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       setSettingsError(e.message);
@@ -57,17 +59,29 @@ export default function WebhooksPage() {
     loadDeliveries();
   }, [loadSettings, loadDeliveries]);
 
-  async function run(action: () => Promise<void>) {
+  useEffect(() => {
+    if (!deliveries?.some((delivery) => delivery.status === "PENDING" && delivery.attempts === 0)) return;
+    const timer = setTimeout(() => {
+      api<WebhookDelivery[]>("/merchant/webhook-deliveries")
+        .then(setDeliveries)
+        .catch(() => {});
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [deliveries]);
+
+  async function run(action: () => Promise<void>, showError: (message: string) => void = setError) {
     if (busy) return;
     setBusy(true);
     setNotice("");
+    setSecretNotice("");
     setDeliveriesNotice("");
     setError("");
+    setReplayError(null);
     try {
       await action();
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      setError(e.message);
+      showError(e.message);
     } finally {
       setBusy(false);
     }
@@ -79,6 +93,7 @@ export default function WebhooksPage() {
     if (busy || !settings) return;
     setBusy(true);
     setNotice("");
+    setSecretNotice("");
     setError("");
     setUrlError("");
     try {
@@ -97,7 +112,7 @@ export default function WebhooksPage() {
     run(async () => {
       setSettings(await api<WebhookSettings>("/merchant/webhook/secret", { method: "POST" }));
       setShowSecret(true);
-      setNotice("New signing secret made. Put it on your server: deliveries are signed with it from now on.");
+      setSecretNotice("New signing secret made. Put it on your server: deliveries are signed with it from now on.");
       // the dialog must be gone before Rotate can take focus
       flushSync(() => setConfirmingRotate(false));
       rotateButton.current?.focus();
@@ -109,9 +124,9 @@ export default function WebhooksPage() {
       const pressed = document.activeElement;
       await api(`/merchant/webhook-deliveries/${delivery.id}/replay`, { method: "POST" });
       await loadDeliveries();
-      // the pressed button goes away, so move focus to Refresh
+      // the pressed button goes away
       if (document.activeElement === pressed) refreshButton.current?.focus();
-    });
+    }, (message) => setReplayError({ id: delivery.id, message }));
   }
 
   function replayFailed() {
@@ -121,7 +136,7 @@ export default function WebhooksPage() {
       setDeliveriesNotice(replayedCount === 1 ? "Sending 1 failed delivery again." : `Sending ${replayedCount} failed deliveries again.`);
       await loadDeliveries();
       if (document.activeElement === pressed) refreshButton.current?.focus();
-    });
+    }, (message) => setReplayError({ message }));
   }
 
   const failed = deliveries?.filter((delivery) => delivery.status === "DEAD").length ?? 0;
@@ -195,6 +210,11 @@ export default function WebhooksPage() {
               ) : (
                 <div className={`skeleton ${styles.secretLoading}`} />
               )}
+              {secretNotice && (
+                <p className="notice info" role="status">
+                  {secretNotice}
+                </p>
+              )}
               <p className="hint">
                 Each delivery has an <code>X-Pay-Signature: t=…,v1=…</code> header. To check it, compute the HMAC-SHA256 of <code>t + &quot;.&quot; + body</code> with this secret, in hex, and
                 compare it with v1. Turn away deliveries whose t is more than 5 minutes old.
@@ -222,6 +242,11 @@ export default function WebhooksPage() {
         {deliveriesNotice && (
           <p className="notice info" role="status">
             {deliveriesNotice}
+          </p>
+        )}
+        {replayError && !replayError.id && (
+          <p className="notice failure" role="alert">
+            {replayError.message}
           </p>
         )}
 
@@ -269,6 +294,11 @@ export default function WebhooksPage() {
                       {status.detail && (
                         <span className="hint" title={status.detail}>
                           {status.detail}
+                        </span>
+                      )}
+                      {replayError?.id === delivery.id && (
+                        <span className={`error ${styles.replayError}`} role="alert">
+                          {replayError.message}
                         </span>
                       )}
                     </td>

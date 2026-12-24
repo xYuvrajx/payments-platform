@@ -1,9 +1,9 @@
 import type { Tone } from "@/components/Badge";
 import type { PaymentRequest } from "./types";
 
-// expired once past expiresAt, even before the expiry job runs
+// only the server knows if it was paid just before expiresAt
 export function isWaiting(payment: PaymentRequest) {
-  return payment.status === "PENDING" && new Date(payment.expiresAt).getTime() > Date.now();
+  return payment.status === "PENDING";
 }
 
 export function paymentStatus(payment: PaymentRequest): { label: string; tone: Tone } {

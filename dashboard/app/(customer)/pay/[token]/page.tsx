@@ -23,11 +23,13 @@ export default function PayPage() {
   const { token } = useParams<{ token: string }>();
   const { me, reloadMe } = useMe();
   const [payment, setPayment] = useState<PayPage | null>(null);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [pin, setPin] = useState("");
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pinError, setPinError] = useState("");
   const [confirmingDecline, setConfirmingDecline] = useState(false);
   const [declineError, setDeclineError] = useState("");
   const [paid, setPaid] = useState(false);
@@ -35,12 +37,15 @@ export default function PayPage() {
   const now = useNow(1000);
   const pinInput = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
+  // quiet keeps the payment on screen when there is no answer
+  const load = useCallback(async (quiet = false) => {
     try {
       setPayment(await api<PayPage>(`/pay/${token}`));
+      setLoadedAt(Date.now());
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      setLoadError(e.status === 404 ? NOT_AVAILABLE : e.message);
+      if (e.status === 404) setLoadError(NOT_AVAILABLE);
+      else if (!quiet) setLoadError(e.message);
     }
   }, [token]);
 
@@ -49,24 +54,50 @@ export default function PayPage() {
     reloadMe().catch(() => {});
   }, [load, reloadMe]);
 
+  const expiresAt = payment ? new Date(payment.expiresAt).getTime() : 0;
+  const canAfford = payment !== null && me.balancePaise >= payment.amountPaise;
+  // it may have been paid since it was loaded
+  const checking = payment?.status === "PENDING" && now >= expiresAt && loadedAt < expiresAt;
+
+  useEffect(() => {
+    if (!checking || busy) return;
+    load(true);
+    const timer = setInterval(() => load(true), 5000);
+    return () => clearInterval(timer);
+  }, [checking, busy, load]);
+
+  // autoFocus would scroll the amount off a short screen
+  useEffect(() => {
+    if (canAfford) pinInput.current?.focus({ preventScroll: true });
+  }, [canAfford]);
+
   async function pay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError("");
+    setPinError("");
     try {
       await api(`/pay/${token}/approve`, { method: "POST", body: { pin }, idempotencyKey });
       const fresh = await reloadMe().catch(() => null);
       setBalanceLeft(fresh?.balancePaise ?? null);
       setPaid(true);
     } catch (e) {
-      setPin("");
-      pinInput.current?.focus();
       if (!(e instanceof ApiError)) throw e;
       // paid, declined or expired since the page loaded
       const stale = e.status === 404 || e.status === 409;
-      if (stale) load();
-      else setError(e.fieldErrors.pin ?? e.message);
+      const wrongPin = e.fieldErrors.pin ?? (e.message.includes("PIN") ? e.message : "");
+      if (stale) {
+        load();
+      } else if (wrongPin) {
+        setPin("");
+        setPinError(wrongPin);
+        pinInput.current?.focus();
+      } else {
+        setError(e.message);
+        // it may have gone through without an answer
+        if (e.status === 0 || e.status >= 500) await load(true);
+      }
     } finally {
       setBusy(false);
     }
@@ -139,18 +170,17 @@ export default function PayPage() {
     );
   }
 
-  const secondsLeft = Math.floor((new Date(payment.expiresAt).getTime() - now) / 1000);
+  const secondsLeft = Math.ceil((expiresAt - now) / 1000);
   const open = payment.status === "PENDING" && secondsLeft > 0;
-  const shortOfMoney = me.balancePaise < payment.amountPaise;
   const paying = busy && !confirmingDecline;
-  const closed = closedState(payment);
+  const closed = checking ? { label: "Checking…", note: "Time is up. Checking if this was paid." } : closedState(payment);
 
   return (
     <>
       <section className={`card ${styles.checkout}`} aria-labelledby="pay-title">
         <div className={styles.merchant}>
           <span className={styles.avatar} aria-hidden="true">
-            {payment.merchantName.slice(0, 1).toUpperCase()}
+            {[...payment.merchantName][0].toUpperCase()}
           </span>
           <div>
             <h1 id="pay-title" className={styles.merchantName}>
@@ -169,7 +199,7 @@ export default function PayPage() {
 
         {open ? (
           <div className={styles.actions}>
-            {shortOfMoney ? (
+            {!canAfford ? (
               <>
                 <p className={`notice warn ${styles.centred}`}>
                   You have {formatPaise(me.balancePaise)}. Add&nbsp;{formatPaise(payment.amountPaise - me.balancePaise)} more to pay this.
@@ -182,10 +212,15 @@ export default function PayPage() {
               <form className={styles.form} onSubmit={pay} onKeyDown={ignoreHeldEnter}>
                 <label className={styles.pin}>
                   Enter your PIN
-                  <PinInput ref={pinInput} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required autoFocus aria-invalid={!!error} />
-                  <FieldError message={error} />
+                  <PinInput ref={pinInput} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required aria-invalid={!!pinError} />
+                  <FieldError message={pinError} />
                   {me.demo && <span className="hint">The demo PIN is {DEMO_PIN}</span>}
                 </label>
+                {error && (
+                  <p className={`error ${styles.centred}`} role="alert">
+                    {error}
+                  </p>
+                )}
                 <button type="submit" aria-disabled={busy}>
                   {paying ? "Paying…" : `Pay ${amount}`}
                 </button>
@@ -222,7 +257,7 @@ export default function PayPage() {
             setDeclineError("");
           }}
         >
-          {payment.merchantName} will be told, and you can&apos;t pay it after that.
+          <span className={styles.nameInText}>{payment.merchantName}</span> will be told, and you can&apos;t pay it after that.
         </ConfirmDialog>
       )}
     </>

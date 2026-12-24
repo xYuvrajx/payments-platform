@@ -1,9 +1,10 @@
 export const TOKEN_KEY = "token";
 
-// every demo account has this PIN, set in the server's DemoService
+// set in the server's DemoService
 export const DEMO_PIN = "1234";
 
 const UNREACHABLE = "Can't reach the server. Check your connection and try again.";
+const UNCONFIRMED = "No answer from the server. Try again with the same details and it won't go through twice.";
 
 export class ApiError extends Error {
   status: number;
@@ -24,7 +25,7 @@ export function saveToken(token: string) {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
-// replace() so Back doesn't return to the logged-in page
+// Back doesn't return to the logged-in page
 export function logout(to = "/login") {
   localStorage.removeItem(TOKEN_KEY);
   window.location.replace(to);
@@ -32,6 +33,23 @@ export function logout(to = "/login") {
 
 export function newIdempotencyKey() {
   return crypto.randomUUID();
+}
+
+// the same request on the same page keeps its key until it succeeds, even after a refresh
+export async function postOnce<T>(path: string, body: unknown, request = body): Promise<T> {
+  const slot = `retry:${window.location.pathname} ${path} ${JSON.stringify(request)}`;
+  const idempotencyKey = sessionStorage.getItem(slot) ?? newIdempotencyKey();
+  sessionStorage.setItem(slot, idempotencyKey);
+  const data = await api<T>(path, { method: "POST", body, idempotencyKey });
+  sessionStorage.removeItem(slot);
+  return data;
+}
+
+// coming back to a form later is a new payment, not a retry
+export function forgetRetries(pathname: string) {
+  for (const slot of Object.keys(sessionStorage)) {
+    if (slot.startsWith("retry:") && !slot.startsWith(`retry:${pathname} `)) sessionStorage.removeItem(slot);
+  }
 }
 
 type Options = {
@@ -44,6 +62,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   // a 401 from /auth/ means wrong password, not expired session
   const isAuthCall = path.startsWith("/auth/");
   const method = options.method ?? "GET";
+  const noAnswer = options.idempotencyKey ? UNCONFIRMED : UNREACHABLE;
 
   const headers: Record<string, string> = {};
   const token = localStorage.getItem(TOKEN_KEY);
@@ -57,16 +76,21 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      // a request lost on the way never gets an answer, so give up and let them retry (same idempotency key)
+      // a lost request never gets an answer; the retry has the same idempotency key
       signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new ApiError(0, UNREACHABLE);
+    throw new ApiError(0, noAnswer);
   }
 
   if (response.status === 401 && !isAuthCall) {
+    // the server also answers 401 to an address it rejects, like /pay/abc: /me tells if the login is over
+    if (path !== "/me") {
+      await api("/me");
+      throw new ApiError(404, "Not found");
+    }
     logout(`/login?expired&next=${encodeURIComponent(window.location.pathname)}`);
-    // never resolve so no error flashes before the redirect
+    // no error flashes before the redirect
     return new Promise<T>(() => {});
   }
 
@@ -76,10 +100,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   if (!response.ok) {
     // a plain-text 5xx means the Next proxy can't reach payments-server
     const proxyFailed = !isJson && response.status >= 500;
-    const message = proxyFailed ? UNREACHABLE : (data?.detail ?? `Request failed (HTTP ${response.status})`);
+    const message = proxyFailed ? noAnswer : (data?.detail ?? `Request failed (HTTP ${response.status})`);
     throw new ApiError(response.status, message, data?.errors);
   }
-  if (data === null && response.status !== 204) throw new ApiError(0, UNREACHABLE);
+  if (data === null && response.status !== 204) throw new ApiError(0, noAnswer);
 
   return data as T;
 }

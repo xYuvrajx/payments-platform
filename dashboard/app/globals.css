@@ -176,7 +176,7 @@ button {
   cursor: pointer;
 }
 
-/* aria-disabled, not disabled, so busy buttons keep focus */
+/* aria-disabled, not disabled: busy buttons keep focus */
 button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;

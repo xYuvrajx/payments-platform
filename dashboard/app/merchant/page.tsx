@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useMe } from "@/components/AuthGuard";
 import Icon from "@/components/Icon";
@@ -8,8 +8,8 @@ import { api, ApiError } from "@/lib/api";
 import { formatPaise } from "@/lib/money";
 import { isWaiting } from "@/lib/payments";
 import type { ApiKey, PaymentRequest, WebhookDelivery, WebhookSettings } from "@/lib/types";
-import { useNow } from "@/lib/useNow";
 import PaymentsTable from "./PaymentsTable";
+import { useRefreshWhileWaiting } from "./useRefreshWhileWaiting";
 import styles from "./page.module.css";
 
 type Overview = {
@@ -21,31 +21,49 @@ type Overview = {
 
 export default function OverviewPage() {
   const { me, reloadMe } = useMe();
-  const [overview, setOverview] = useState<Overview | null>(null);
-  // re-render every 30s as waiting requests expire
-  useNow(30_000);
+  const [overview, setOverview] = useState<Partial<Overview>>({});
   const [error, setError] = useState("");
+  const { payments, keys, webhook, deliveries } = overview;
 
-  useEffect(() => {
-    Promise.all([
+  const load = useCallback(async () => {
+    setError("");
+    reloadMe().catch(() => {});
+    const results = await Promise.allSettled([
       api<PaymentRequest[]>("/merchant/payments"),
       api<ApiKey[]>("/merchant/api-keys"),
       api<WebhookSettings>("/merchant/webhook"),
       api<WebhookDelivery[]>("/merchant/webhook-deliveries"),
-    ])
-      .then(([payments, keys, webhook, deliveries]) => setOverview({ payments, keys, webhook, deliveries }))
-      .catch((e) => {
-        if (!(e instanceof ApiError)) throw e;
-        setError(e.message);
-      });
-    // refresh the balance but keep the old one on failure
+    ]);
+    const [payments, keys, webhook, deliveries] = results;
+    setOverview((old) => ({
+      payments: loaded(payments) ?? old.payments,
+      keys: loaded(keys) ?? old.keys,
+      webhook: loaded(webhook) ?? old.webhook,
+      deliveries: loaded(deliveries) ?? old.deliveries,
+    }));
+    const failure = results.find((result) => result.status === "rejected");
+    if (!failure) return;
+    if (!(failure.reason instanceof ApiError)) throw failure.reason;
+    setError(failure.reason.message);
+  }, [reloadMe]);
+
+  const refreshPayments = useCallback(() => {
+    api<PaymentRequest[]>("/merchant/payments")
+      .then((payments) => setOverview((old) => ({ ...old, payments })))
+      .catch(() => {});
     reloadMe().catch(() => {});
   }, [reloadMe]);
 
-  const waiting = overview?.payments.filter(isWaiting) ?? [];
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useRefreshWhileWaiting(payments, refreshPayments);
+
+  const waiting = payments?.filter(isWaiting) ?? [];
   const waitingTotal = waiting.reduce((total, payment) => total + payment.amountPaise, 0);
-  const failed = overview?.deliveries.filter((delivery) => delivery.status === "DEAD").length ?? 0;
-  const showLatest = overview ? overview.payments.length > 0 : !error;
+  const failed = deliveries?.filter((delivery) => delivery.status === "DEAD").length ?? 0;
+  const showLatest = payments ? payments.length > 0 : !error;
 
   return (
     <div className="page">
@@ -61,12 +79,13 @@ export default function OverviewPage() {
       </div>
 
       {error && (
-        <p className="notice failure" role="alert">
-          {error}
-        </p>
+        <div className={`notice failure ${styles.loadError}`}>
+          <p role="alert">{error}</p>
+          <button type="button" className="secondary small" onClick={load}>
+            Try again
+          </button>
+        </div>
       )}
-
-      {overview?.payments.length === 0 && <SetUp overview={overview} />}
 
       <div className={styles.figures}>
         <section className={styles.balance} aria-labelledby="balance-title">
@@ -79,17 +98,17 @@ export default function OverviewPage() {
 
         <Link href="/merchant/payments?show=waiting" className={styles.figure}>
           <span className={styles.label}>Waiting to be paid</span>
-          <b className={styles.number}>{overview ? waiting.length : "–"}</b>
+          <b className={styles.number}>{payments ? waiting.length : "–"}</b>
           <span className={styles.note}>
-            {!overview ? "\u00a0" : waiting.length > 0 ? `${formatPaise(waitingTotal)} in total` : "Nothing waiting"}
+            {!payments ? "\u00a0" : waiting.length > 0 ? `${formatPaise(waitingTotal)} in total` : "Nothing waiting"}
           </span>
           <Icon name="chevron" size={18} />
         </Link>
 
         <Link href="/merchant/webhooks" className={styles.figure}>
           <span className={styles.label}>Failed webhooks</span>
-          <b className={`${styles.number} ${failed > 0 ? styles.bad : ""}`}>{overview ? failed : "–"}</b>
-          <span className={styles.note}>{!overview ? "\u00a0" : failed > 0 ? "Needs a replay" : "Nothing to replay"}</span>
+          <b className={`${styles.number} ${failed > 0 ? styles.bad : ""}`}>{deliveries ? failed : "–"}</b>
+          <span className={styles.note}>{!deliveries ? "\u00a0" : failed > 0 ? "Needs a replay" : "Nothing to replay"}</span>
           <Icon name="chevron" size={18} />
         </Link>
       </div>
@@ -98,16 +117,22 @@ export default function OverviewPage() {
         <section className="card" aria-labelledby="recent-title">
           <div className="card-head">
             <h2 id="recent-title">Latest payments</h2>
-            {overview && <Link href="/merchant/payments">See all</Link>}
+            {payments && <Link href="/merchant/payments">See all</Link>}
           </div>
-          {overview ? <PaymentsTable payments={overview.payments.slice(0, 5)} /> : <div className={`skeleton ${styles.loading}`} />}
+          {payments ? <PaymentsTable payments={payments.slice(0, 5)} /> : <div className={`skeleton ${styles.loading}`} />}
         </section>
       )}
+
+      {payments?.length === 0 && keys && webhook && <SetUp keys={keys} webhook={webhook} />}
     </div>
   );
 }
 
-function SetUp({ overview }: { overview: Overview }) {
+function loaded<T>(result: PromiseSettledResult<T>) {
+  return result.status === "fulfilled" ? result.value : undefined;
+}
+
+function SetUp({ keys, webhook }: Pick<Overview, "keys" | "webhook">) {
   const steps = [
     {
       done: false,
@@ -116,13 +141,13 @@ function SetUp({ overview }: { overview: Overview }) {
       href: "/merchant/request",
     },
     {
-      done: overview.keys.some((key) => key.revokedAt === null),
+      done: keys.some((key) => key.revokedAt === null),
       title: "Create an API key",
       text: "So your own server can request payments.",
       href: "/merchant/api-keys",
     },
     {
-      done: overview.webhook.url !== null,
+      done: webhook.url !== null,
       title: "Set your webhook URL",
       text: "We tell your server when a payment is paid, declined, expired or refunded.",
       href: "/merchant/webhooks",

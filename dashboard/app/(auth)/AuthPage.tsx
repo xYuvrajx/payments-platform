@@ -19,7 +19,13 @@ import styles from "./AuthPage.module.css";
 type Mode = "login" | "signup";
 type Kind = "personal" | "business";
 
-export default function AuthPage({ mode }: { mode: Mode }) {
+type Props = {
+  mode: Mode;
+  wanted?: string | string[];
+  expired: boolean;
+};
+
+export default function AuthPage({ mode, wanted, expired }: Props) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>("personal");
   const [name, setName] = useState("");
@@ -28,8 +34,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [password, setPassword] = useState("");
   const [typedHandle, setTypedHandle] = useState<string | null>(null);
   const [pin, setPin] = useState("");
-  const [next, setNext] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const [showExpired, setShowExpired] = useState(expired);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -38,24 +43,26 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const isBusiness = !isLogin && kind === "business";
   // follows the name until they type their own
   const upiHandle = typedHandle ?? suggestHandle(isBusiness ? businessName : name);
+  const next = safePath(wanted);
   const payLink = next?.startsWith("/pay/") ?? false;
-  const message = notice || (payLink ? (isLogin ? "Log in to pay this request." : "Create a wallet to pay this request.") : "");
+  const ended = payLink ? "Your session has ended. Log in again to pay this request." : "Your session has ended. Log in again, or start a new demo.";
+  const message = showExpired ? ended : payLink ? (isLogin ? "Log in to pay this request." : "Create a wallet to pay this request.") : "";
   const otherPage = (isLogin ? "/signup" : "/login") + (next ? `?next=${encodeURIComponent(next)}` : "");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    // block open redirects, including tricks like /\evil.com
-    const wanted = params.get("next");
-    const target = wanted && URL.canParse(wanted, window.location.origin) ? new URL(wanted, window.location.origin) : null;
-    const safeNext = target?.pathname === wanted ? wanted : null;
+    if (hasToken()) router.replace(next ?? "/home");
+  }, [router, next]);
 
-    if (hasToken()) {
-      router.replace(safeNext ?? "/home");
-      return;
-    }
-    setNext(safeNext);
-    if (params.has("expired")) setNotice("Your session has ended. Log in again, or start a new demo.");
-  }, [router]);
+  // the fields can be filled in before React is ready
+  useEffect(() => {
+    const typed = Array.from(form.current?.querySelectorAll<HTMLInputElement>("input:not([type=radio])") ?? [], (input) => input.value);
+    if (!isLogin) setName(typed.shift() ?? "");
+    const [email = "", password = "", handle, pin = ""] = typed;
+    setEmail(email);
+    setPassword(password);
+    setTypedHandle(handle?.toLowerCase() || null);
+    setPin(pin.replace(/\D/g, ""));
+  }, [isLogin]);
 
   // on touch screens this would open the keyboard over the page
   useEffect(() => {
@@ -67,7 +74,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    setNotice("");
+    setShowExpired(false);
     setError("");
     setFieldErrors({});
 
@@ -191,7 +198,6 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 minLength={isLogin ? undefined : 8}
-                maxLength={isLogin ? undefined : 72}
                 required
                 aria-invalid={!!fieldErrors.password}
               />
@@ -273,6 +279,13 @@ function EmailField({ email, setEmail, error }: EmailFieldProps) {
       <FieldError message={error} />
     </label>
   );
+}
+
+// blocks open redirects, including tricks like /\evil.com
+function safePath(wanted?: string | string[]) {
+  const base = "http://localhost";
+  if (typeof wanted !== "string" || !URL.canParse(wanted, base)) return null;
+  return new URL(wanted, base).pathname === wanted ? wanted : null;
 }
 
 // "Riya Sharma" -> riya.sharma

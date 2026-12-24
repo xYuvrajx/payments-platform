@@ -42,7 +42,7 @@ export default function AuthGuard({ role, children }: { role: Role; children: Re
   // pathname left out of deps so /me loads once, not per page
   useEffect(() => {
     if (!hasToken()) {
-      // login goes to /home anyway, so leave it out of the address
+      // login goes to /home anyway
       router.replace(pathname === "/home" ? "/login" : `/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
@@ -79,7 +79,13 @@ export default function AuthGuard({ role, children }: { role: Role; children: Re
       </main>
     );
   }
-  if (!me) return null;
+  if (!me) {
+    return (
+      <main className={styles.failed} aria-busy="true">
+        <div className={`skeleton ${styles.loading}`} />
+      </main>
+    );
+  }
 
   return <SessionContext value={{ me, reloadMe }}>{children}</SessionContext>;
 }

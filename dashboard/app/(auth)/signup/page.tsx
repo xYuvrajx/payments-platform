@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Create an account",
 };
 
-export default function SignupPage() {
-  return <AuthPage mode="signup" />;
+export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
+  const { next, expired } = await searchParams;
+  return <AuthPage mode="signup" wanted={next} expired={expired !== undefined} />;
 }

@@ -111,6 +111,11 @@
   font-size: 14px;
 }
 
+.note,
+.nameInText {
+  overflow-wrap: anywhere;
+}
+
 .unavailable {
   display: flex;
   flex-direction: column;

@@ -2,28 +2,34 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import AmountInput from "@/components/AmountInput";
+import { useMe } from "@/components/AuthGuard";
 import styles from "@/components/Dialog.module.css";
-import { api, ApiError } from "@/lib/api";
+import { ApiError, postOnce } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatPaise, parseRupees } from "@/lib/money";
 import type { PaymentRequest } from "@/lib/types";
 
 type Props = {
   payment: PaymentRequest;
-  idempotencyKey: string;
   onClose: () => void;
   onRefunded: (message: string) => void;
+  onUnsure: () => void;
 };
 
-export default function RefundDialog({ payment, idempotencyKey, onClose, onRefunded }: Props) {
+export default function RefundDialog({ payment, onClose, onRefunded, onUnsure }: Props) {
+  const { me } = useMe();
   const dialog = useRef<HTMLDialogElement>(null);
+  const openedAt = useRef(0);
+  const pressedBackdrop = useRef(false);
   const refundable = payment.amountPaise - payment.refundedPaise;
-  const [amount, setAmount] = useState((refundable / 100).toFixed(2));
+  const most = Math.min(refundable, me.balancePaise);
+  const [amount, setAmount] = useState((most / 100).toFixed(2));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     dialog.current?.showModal();
+    openedAt.current = performance.now();
     // on touch screens, keep the keyboard from covering the buttons
     if (matchMedia("(pointer: coarse)").matches) dialog.current?.focus();
   }, []);
@@ -33,22 +39,26 @@ export default function RefundDialog({ payment, idempotencyKey, onClose, onRefun
     if (busy) return;
 
     const amountPaise = parseRupees(amount);
-    if (!amountPaise || amountPaise > refundable) {
-      setError(`Enter an amount up to ${formatPaise(refundable)}`);
+    if (!amountPaise || amountPaise > most) {
+      if (refundable === 0) setError("This payment is already fully refunded");
+      else setError(most > 0 ? `Enter an amount up to ${formatPaise(most)}` : "Your balance is empty");
       return;
     }
 
     setBusy(true);
     setError("");
     try {
-      await api(`/merchant/payments/${payment.id}/refunds`, { method: "POST", body: { amountPaise }, idempotencyKey });
+      // once the list shows a refund, the same amount again is a new one
+      await postOnce(`/merchant/payments/${payment.id}/refunds`, { amountPaise }, { amountPaise, refundedPaise: payment.refundedPaise });
       // close first so focus returns to the Refund button
       dialog.current?.close();
       onRefunded(`Refunded ${formatPaise(amountPaise)} to ${payment.customerUpiId} for order ${payment.orderRef}`);
     } catch (e) {
       setBusy(false);
       if (!(e instanceof ApiError)) throw e;
-      setError(e.message);
+      const unsure = e.status === 0 || e.status >= 500;
+      setError(unsure ? "We couldn't confirm this refund. Check what is already refunded before you try again." : e.message);
+      if (unsure) onUnsure();
     }
   }
 
@@ -65,8 +75,13 @@ export default function RefundDialog({ payment, idempotencyKey, onClose, onRefun
         // Chrome still closes on a second Escape, even when busy
         if (busy && e.key === "Escape") e.preventDefault();
       }}
+      onMouseDown={(e) => {
+        // the second click of a double click on the Refund button lands on the backdrop
+        pressedBackdrop.current = e.target === e.currentTarget && performance.now() - openedAt.current > 400;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) e.currentTarget.close();
+        // a drag that starts inside and ends outside also clicks the dialog
+        if (e.target === e.currentTarget && pressedBackdrop.current && !busy) e.currentTarget.close();
       }}
       aria-labelledby="refund-title"
       aria-describedby="refund-detail"
@@ -89,7 +104,7 @@ export default function RefundDialog({ payment, idempotencyKey, onClose, onRefun
           Amount to refund
           <AmountInput value={amount} onChange={(e) => setAmount(e.target.value)} required aria-invalid={!!error} />
           <span className="hint">
-            Up to {formatPaise(refundable)}, taken from your balance.
+            {most < refundable ? `Up to ${formatPaise(most)}, which is all of your balance.` : `Up to ${formatPaise(most)}, taken from your balance.`}
             <br />
             You don&apos;t get the 2% fee back.
           </span>

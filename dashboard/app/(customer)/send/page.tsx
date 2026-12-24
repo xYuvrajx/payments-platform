@@ -7,7 +7,7 @@ import { useMe } from "@/components/AuthGuard";
 import Done from "@/components/Done";
 import FieldError from "@/components/FieldError";
 import PinInput from "@/components/PinInput";
-import { api, ApiError, DEMO_PIN, newIdempotencyKey } from "@/lib/api";
+import { api, ApiError, DEMO_PIN, postOnce } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatPaise, parseRupees } from "@/lib/money";
 import type { PassbookEntry } from "@/lib/types";
@@ -25,9 +25,9 @@ export default function SendPage() {
   const [amount, setAmount] = useState("");
   const [pin, setPin] = useState("");
   const [recent, setRecent] = useState<Person[]>([]);
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pinError, setPinError] = useState("");
   const [amountError, setAmountError] = useState("");
   const [sent, setSent] = useState<(Sent & { balance: number | null }) | null>(null);
   const amountInput = useRef<HTMLInputElement>(null);
@@ -49,7 +49,6 @@ export default function SendPage() {
       .catch(() => {});
   }, [reloadMe]);
 
-  // debounce the lookup
   useEffect(() => {
     if (query.length < 3) return;
     let current = true;
@@ -72,6 +71,7 @@ export default function SendPage() {
   function choose(person: Person) {
     setRecipient(person);
     setError("");
+    setPinError("");
     setAmountError("");
   }
 
@@ -81,6 +81,7 @@ export default function SendPage() {
     setRecipient(null);
     setPin("");
     setError("");
+    setPinError("");
     setAmountError("");
   }
 
@@ -99,6 +100,7 @@ export default function SendPage() {
     }
 
     setError("");
+    setPinError("");
     setAmountError("");
     const problem = amountProblem(amountPaise, me.balancePaise);
     if (problem) {
@@ -109,14 +111,20 @@ export default function SendPage() {
 
     setBusy(true);
     try {
-      const response = await api<Sent>("/transfers", { method: "POST", body: { toUpiId: recipient.upiId, amountPaise, pin }, idempotencyKey });
+      const transfer = { toUpiId: recipient.upiId, amountPaise };
+      const response = await postOnce<Sent>("/transfers", { ...transfer, pin }, transfer);
       const fresh = await reloadMe().catch(() => null);
       setSent({ ...response, balance: fresh?.balancePaise ?? null });
     } catch (e) {
-      setPin("");
-      pinInput.current?.focus();
       if (!(e instanceof ApiError)) throw e;
-      setError(e.fieldErrors.pin ?? e.message);
+      const wrongPin = e.fieldErrors.pin ?? (e.message.includes("PIN") ? e.message : "");
+      if (wrongPin) {
+        setPin("");
+        setPinError(wrongPin);
+        pinInput.current?.focus();
+      } else {
+        setError(e.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -129,7 +137,6 @@ export default function SendPage() {
     setAmount("");
     setPin("");
     setSent(null);
-    setIdempotencyKey(newIdempotencyKey());
   }
 
   return (
@@ -180,10 +187,16 @@ export default function SendPage() {
 
                 <label>
                   Your PIN
-                  <PinInput ref={pinInput} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required aria-invalid={!!error} />
-                  <FieldError message={error} />
+                  <PinInput ref={pinInput} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required aria-invalid={!!pinError} />
+                  <FieldError message={pinError} />
                   {me.demo && <span className="hint">The demo PIN is {DEMO_PIN}</span>}
                 </label>
+
+                {error && (
+                  <p className="error" role="alert">
+                    {error}
+                  </p>
+                )}
 
                 <button type="submit" aria-disabled={busy}>
                   {busy ? "Sending…" : amountPaise ? `Send ${formatPaise(amountPaise)}` : "Send money"}
@@ -283,9 +296,9 @@ function recentPeople(entries: PassbookEntry[]): Person[] {
 
 function initials(name: string) {
   return name
-    .split(" ")
-    .map((word) => word[0])
-    .join("")
+    .split(/\s+/)
+    .map((word) => [...word][0])
     .slice(0, 2)
+    .join("")
     .toUpperCase();
 }

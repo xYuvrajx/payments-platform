@@ -1,10 +1,10 @@
 "use client";
 
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DEMO_PIN, logout } from "@/lib/api";
-import AskAssistant from "./AskAssistant";
+import { DEMO_PIN, forgetRetries, logout } from "@/lib/api";
+import { AskButton, useAssistant } from "./AskAssistant";
 import { useMe } from "./AuthGuard";
 import Icon, { type IconName } from "./Icon";
 import Logo from "./Logo";
@@ -20,8 +20,29 @@ export type NavItem = {
 export default function AppShell({ nav, assistant, children }: { nav: NavItem[]; assistant: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const { me } = useMe();
+  const { openAssistant, assistant: assistantDialog } = useAssistant();
+  const lastPathname = useRef(pathname);
+  const wentBack = useRef(false);
 
-  // longest href wins since /merchant also matches /merchant/payments
+  useEffect(() => {
+    const onPopState = () => {
+      wentBack.current = true;
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => forgetRetries(pathname), [pathname]);
+
+  // Next.js keeps a small scroll, which hides the title under the sticky top bar
+  useEffect(() => {
+    if (pathname === lastPathname.current) return;
+    lastPathname.current = pathname;
+    if (!wentBack.current) window.scrollTo(0, 0);
+    wentBack.current = false;
+  }, [pathname]);
+
+  // /merchant also matches /merchant/payments
   const current = nav
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
@@ -60,7 +81,11 @@ export default function AppShell({ nav, assistant, children }: { nav: NavItem[];
           ))}
         </nav>
 
-        {assistant && <AskAssistant className={`ghost ${styles.ask}`}>Ask AI</AskAssistant>}
+        {assistant && (
+          <AskButton className={`ghost ${styles.ask}`} onClick={openAssistant}>
+            Ask AI
+          </AskButton>
+        )}
 
         <div className={styles.account}>
           <p className={styles.accountName}>{me.businessName ?? me.name}</p>
@@ -79,9 +104,9 @@ export default function AppShell({ nav, assistant, children }: { nav: NavItem[];
           </Link>
           <div className={styles.topActions}>
             {assistant && (
-              <AskAssistant className={`ghost small ${styles.topButton}`}>
+              <AskButton className={`ghost small ${styles.topButton}`} onClick={openAssistant}>
                 <span>Ask AI</span>
-              </AskAssistant>
+              </AskButton>
             )}
             <button type="button" className={`ghost small ${styles.topButton}`} onClick={leave}>
               <Icon name="logout" size={18} />
@@ -103,11 +128,13 @@ export default function AppShell({ nav, assistant, children }: { nav: NavItem[];
           </Link>
         ))}
       </nav>
+
+      {assistant && assistantDialog}
     </div>
   );
 }
 
-// /signup sends logged-in people home, so leave the demo first
+// /signup sends logged-in people home
 function signUp(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   logout("/signup");

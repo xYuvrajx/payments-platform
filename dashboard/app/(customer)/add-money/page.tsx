@@ -6,7 +6,7 @@ import AmountInput from "@/components/AmountInput";
 import { useMe } from "@/components/AuthGuard";
 import Done from "@/components/Done";
 import FieldError from "@/components/FieldError";
-import { api, ApiError, newIdempotencyKey } from "@/lib/api";
+import { ApiError, postOnce } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatPaise, parseRupees } from "@/lib/money";
 import styles from "./page.module.css";
@@ -16,7 +16,6 @@ const QUICK_AMOUNTS = [500, 1000, 2000];
 export default function AddMoneyPage() {
   const { me, reloadMe } = useMe();
   const [amount, setAmount] = useState("");
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [amountError, setAmountError] = useState("");
@@ -48,7 +47,7 @@ export default function AddMoneyPage() {
 
     setBusy(true);
     try {
-      await api("/wallet/add-money", { method: "POST", body: { amountPaise }, idempotencyKey });
+      await postOnce("/wallet/add-money", { amountPaise });
       const fresh = await reloadMe().catch(() => null);
       setAdded({ amountPaise, balance: fresh?.balancePaise ?? null });
     } catch (e) {
@@ -67,7 +66,6 @@ export default function AddMoneyPage() {
   function addMore() {
     setAmount("");
     setAdded(null);
-    setIdempotencyKey(newIdempotencyKey());
   }
 
   return (

@@ -6,7 +6,7 @@ import AmountInput from "@/components/AmountInput";
 import CopyButton from "@/components/CopyButton";
 import Done from "@/components/Done";
 import FieldError from "@/components/FieldError";
-import { api, ApiError, newIdempotencyKey } from "@/lib/api";
+import { ApiError, postOnce } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatDateTime, formatPaise, parseRupees, platformFee } from "@/lib/money";
 import { payLink } from "@/lib/payments";
@@ -27,7 +27,6 @@ export default function RequestPaymentPage() {
   const [amount, setAmount] = useState("");
   const [orderRef, setOrderRef] = useState("");
   const [expiresInMinutes, setExpiresInMinutes] = useState(60);
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -54,7 +53,7 @@ export default function RequestPaymentPage() {
     setBusy(true);
     try {
       const body = { customerUpiId, amountPaise, orderRef, expiresInMinutes };
-      setCreated(await api<PaymentRequest>("/merchant/payment-links", { method: "POST", body, idempotencyKey }));
+      setCreated(await postOnce<PaymentRequest>("/merchant/payment-links", body));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       // 404 means the customer's UPI ID wasn't found
@@ -71,7 +70,6 @@ export default function RequestPaymentPage() {
     setAmount("");
     setOrderRef("");
     setCreated(null);
-    setIdempotencyKey(newIdempotencyKey());
   }
 
   return (

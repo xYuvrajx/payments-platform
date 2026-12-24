@@ -1,4 +1,4 @@
-// goes through our server so the browser never sees the API key
+// the browser never sees the API key
 export async function POST(request: Request) {
   try {
     const { question } = await request.json();

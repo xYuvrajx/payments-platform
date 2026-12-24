@@ -4,7 +4,7 @@
   color: var(--ink);
 }
 
-/* the request lies on top of the ledger page it writes to */
+/* lies on top of the ledger */
 .request {
   position: relative;
   display: flex;
@@ -44,7 +44,7 @@
   margin-top: 8px;
 }
 
-/* tall enough for three rows, so nothing jumps between steps */
+/* tall enough for three rows */
 .ledger {
   min-height: 288px;
   margin: -24px 0 0 40px;
@@ -85,6 +85,18 @@
   .ledger {
     margin-left: 12px;
     padding-inline: 16px;
+  }
+}
+
+/* every step keeps the same height */
+@media (max-width: 339px) {
+  .detail {
+    min-height: 42px;
+  }
+
+  .request button {
+    padding-inline: 8px;
+    font-size: 15px;
   }
 }
 

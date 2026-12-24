@@ -125,7 +125,7 @@
 }
 
 .actions .demo {
-  min-width: 176px;
+  min-width: 180px;
   color: var(--brand);
   background: var(--bg);
   border-color: var(--bg);
@@ -522,6 +522,17 @@
   padding-bottom: 88px;
 }
 
+/* on phones the hero covers the button until it scrolls away */
+@media (max-width: 639px), (max-width: 959px) and (max-height: 599px) {
+  .hero {
+    z-index: 11;
+  }
+
+  .ask:focus-visible {
+    z-index: 12;
+  }
+}
+
 @media (hover: hover) {
   .ask:hover:not([aria-disabled="true"]) {
     background: var(--brand-soft);
@@ -554,8 +565,13 @@
   .hero .actions .demo,
   .hero .signup {
     min-width: 0;
-    padding-inline: 18px;
+    padding-inline: 12px;
     font-size: 16px;
+  }
+
+  /* fits "Opening demo…" */
+  .hero .actions .demo {
+    min-width: 150px;
   }
 
   .panels {
@@ -702,16 +718,16 @@
     margin-top: 32px;
   }
 
-  /* leaves out the sidebar, so the figures stay readable */
+  /* leaves out the sidebar */
   .screen {
     height: 300px;
     margin-inline: 20px;
   }
 
   .screen img {
-    width: 580px;
+    width: max(580px, 126.63%);
     max-width: none;
-    margin-left: -122px;
+    margin-left: min(-122px, -26.63%);
   }
 
   /* one line down the side */

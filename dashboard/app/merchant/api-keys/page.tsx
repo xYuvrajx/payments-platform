@@ -236,7 +236,7 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
     `  -H "Idempotency-Key: order-1042" \\`,
     `  -H "Content-Type: application/json" \\`,
     `  -d '{`,
-    `    "customerUpiId": "riya@pay",`,
+    `    "customerUpiId": "aman.verma@pay",`,
     `    "amountPaise": 49900,`,
     `    "orderRef": "#1042",`,
     `    "expiresInMinutes": 30`,
@@ -255,7 +255,7 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
       </div>
       <div className={styles.example}>
         <div className={styles.exampleHead}>
-          <span className="hint">Try it: this asks riya@pay for ₹499</span>
+          <span className="hint">Try it: this asks aman.verma@pay for ₹499</span>
           <CopyButton text={example} label="Copy" />
         </div>
         <pre>{example}</pre>

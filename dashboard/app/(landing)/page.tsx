@@ -6,6 +6,7 @@ import DemoButton from "@/components/DemoButton";
 import Logo from "@/components/Logo";
 import { hasAssistant } from "@/lib/assistant";
 import PaymentPlay from "./PaymentPlay";
+import SkipWhenLoggedIn from "./SkipWhenLoggedIn";
 import customerHome from "./images/customer-home.webp";
 import customerPay from "./images/customer-pay.webp";
 import shopOverview from "./images/shop-overview.webp";
@@ -22,13 +23,10 @@ export const viewport: Viewport = {
   themeColor: "#1f4fd1",
 };
 
-// runs before the page is painted, so logged-in people never see it
-const SKIP_WHEN_LOGGED_IN = `try { if (localStorage.getItem("token")) location.replace("/home") } catch {}`;
-
 export default function LandingPage() {
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: SKIP_WHEN_LOGGED_IN }} />
+      <SkipWhenLoggedIn />
 
       <div className={styles.hero}>
         <header className={styles.header}>
@@ -140,10 +138,9 @@ export default function LandingPage() {
             <dd>
               {/* one second of the load test: 20 by 5 dots, one for each transfer */}
               <svg viewBox="0 0 390 90" aria-hidden="true">
-                <pattern id="transfers" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <circle cx="5" cy="5" r="5" fill="currentColor" />
-                </pattern>
-                <rect width="390" height="90" fill="url(#transfers)" />
+                {Array.from({ length: 100 }, (_, i) => (
+                  <circle key={i} cx={5 + 20 * (i % 20)} cy={5 + 20 * Math.floor(i / 20)} r="5" fill="currentColor" />
+                ))}
               </svg>
               The pace it hit in load tests: 100 transfers every second, and every one went through.
             </dd>

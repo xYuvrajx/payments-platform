@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useMe } from "@/components/AuthGuard";
 import Icon from "@/components/Icon";
-import { api, ApiError, newIdempotencyKey } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { isWaiting } from "@/lib/payments";
 import type { PaymentRequest } from "@/lib/types";
-import { useNow } from "@/lib/useNow";
 import PaymentsTable from "../PaymentsTable";
+import { useRefreshWhileWaiting } from "../useRefreshWhileWaiting";
 import RefundDialog from "./RefundDialog";
 import styles from "./page.module.css";
 
@@ -18,28 +19,26 @@ const FILTERS: { value: Filter; label: string; matches: (payment: PaymentRequest
   { value: "waiting", label: "Waiting", matches: isWaiting },
   { value: "paid", label: "Paid", matches: (payment) => payment.status === "APPROVED" },
   { value: "refunded", label: "Refunded", matches: (payment) => payment.refundedPaise > 0 },
-  { value: "unpaid", label: "Declined or expired", matches: (payment) => payment.status === "DECLINED" || payment.status === "EXPIRED" || (payment.status === "PENDING" && !isWaiting(payment)) },
+  { value: "unpaid", label: "Declined or expired", matches: (payment) => payment.status === "DECLINED" || payment.status === "EXPIRED" },
 ];
 
 export default function PaymentsPage() {
+  const { reloadMe } = useMe();
   const [payments, setPayments] = useState<PaymentRequest[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [refunding, setRefunding] = useState<PaymentRequest | null>(null);
-  // one key per payment so a retry can't refund twice
-  const [refundKeys, setRefundKeys] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  // re-render every 30s as waiting requests expire
-  useNow(30_000);
 
   const lastLoad = useRef(0);
 
   const load = useCallback(async () => {
     const thisLoad = ++lastLoad.current;
+    // refunds come out of the balance
+    reloadMe().catch(() => {});
     try {
       const fresh = await api<PaymentRequest[]>("/merchant/payments");
-      // ignore responses from older loads
       if (thisLoad !== lastLoad.current) return;
       setPayments(fresh);
       setError("");
@@ -47,7 +46,9 @@ export default function PaymentsPage() {
       if (!(e instanceof ApiError)) throw e;
       if (thisLoad === lastLoad.current) setError(e.message);
     }
-  }, []);
+  }, [reloadMe]);
+
+  useRefreshWhileWaiting(payments, load);
 
   useEffect(() => {
     // the overview links here with ?show=waiting
@@ -61,13 +62,7 @@ export default function PaymentsPage() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  function startRefund(payment: PaymentRequest) {
-    setRefundKeys((keys) => (keys[payment.id] ? keys : { ...keys, [payment.id]: newIdempotencyKey() }));
-    setRefunding(payment);
-  }
-
-  function refunded(payment: PaymentRequest, message: string) {
-    setRefundKeys((keys) => ({ ...keys, [payment.id]: newIdempotencyKey() }));
+  function refunded(message: string) {
     setRefunding(null);
     setNotice(message);
     load();
@@ -148,7 +143,7 @@ export default function PaymentsPage() {
             </button>
           </p>
         )}
-        {shown.length > 0 && <PaymentsTable payments={shown} onRefund={startRefund} />}
+        {shown.length > 0 && <PaymentsTable payments={shown} onRefund={setRefunding} />}
       </section>
 
       {notice && (
@@ -159,10 +154,13 @@ export default function PaymentsPage() {
 
       {refunding && (
         <RefundDialog
-          payment={refunding}
-          idempotencyKey={refundKeys[refunding.id]}
-          onClose={() => setRefunding(null)}
-          onRefunded={(message) => refunded(refunding, message)}
+          payment={payments?.find((payment) => payment.id === refunding.id) ?? refunding}
+          onClose={() => {
+            setRefunding(null);
+            load();
+          }}
+          onRefunded={refunded}
+          onUnsure={load}
         />
       )}
     </div>

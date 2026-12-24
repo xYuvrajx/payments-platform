@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Log in",
 };
 
-export default function LoginPage() {
-  return <AuthPage mode="login" />;
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { next, expired } = await searchParams;
+  return <AuthPage mode="login" wanted={next} expired={expired !== undefined} />;
 }
