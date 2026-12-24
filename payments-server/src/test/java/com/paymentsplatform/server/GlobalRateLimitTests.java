@@ -4,7 +4,6 @@ import com.paymentsplatform.server.merchant.ApiKeyFilter;
 import com.paymentsplatform.server.merchant.ApiKeyService;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServlet;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,11 +52,6 @@ class GlobalRateLimitTests {
     @Autowired StringRedisTemplate redis;
 
     MockMvc mvc;
-
-    @AfterEach
-    void clearSharedBucket() {
-        redis.delete("rate:global");
-    }
 
     @BeforeEach
     void setUp() {

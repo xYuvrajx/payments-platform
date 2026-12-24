@@ -5,6 +5,7 @@ import com.paymentsplatform.server.merchant.ApiKeyService;
 import com.paymentsplatform.server.ratelimit.GlobalRateLimitFilter;
 import com.paymentsplatform.server.ratelimit.RateLimitFilter;
 import com.paymentsplatform.server.ratelimit.RateLimiter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -57,6 +58,8 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.authorizeHttpRequests(rules -> rules
+                // the error page keeps the real status, a 401 there logs people out
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .anyRequest().authenticated());
         http.addFilterAfter(new GlobalRateLimitFilter(rateLimiter, exceptionResolver), HeaderWriterFilter.class);
