@@ -116,11 +116,14 @@ public class PaymentService {
         if (saved.isPresent()) return saved.get();
 
         Account customer = findCustomerWallet(userId);
+        PaymentRequest request = payments.findById(paymentRequestId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found"));
+        Long merchantAccountId = accounts.findByMerchantId(request.merchantId()).orElseThrow().id();
+        // claiming a link locks the payer's wallet through its foreign key: locked up front to avoid deadlocks
+        accounts.lockWallets(List.of(customer.id(), merchantAccountId));
+
         boolean claimed = payments.claimForApproval(paymentRequestId, customer.id());
         if (!claimed) throw notPending(paymentRequestId, customer.id());
 
-        PaymentRequest request = payments.findById(paymentRequestId).orElseThrow();
-        Long merchantAccountId = accounts.findByMerchantId(request.merchantId()).orElseThrow().id();
         Long platformAccountId = accounts.findSystemAccountId(SystemType.PLATFORM_FEE);
         long fee = fee(request.amountPaise());
 

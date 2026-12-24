@@ -22,7 +22,7 @@ public class PinService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // keep the failed count even though we throw
+    // keep the failed count even if this throws
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public void verify(Long userId, String pin) {
         User user = users.lockById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account no longer exists"));

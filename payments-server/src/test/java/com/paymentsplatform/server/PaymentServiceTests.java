@@ -273,6 +273,20 @@ class PaymentServiceTests {
         assertThat(eventTypes()).containsExactly("payment.approved");
     }
 
+    // deadlocks if the claim locks the payer's wallet before the ledger does
+    @Test
+    void twoLinksPaidAtOnce() throws Exception {
+        var first = payments.create(merchantId, "first-link", new CreatePaymentRequest(null, 10_000, "first", 10));
+        var second = payments.create(merchantId, "second-link", new CreatePaymentRequest(null, 10_000, "second", 10));
+
+        var results = race(() -> payments.approveByToken(userId, first.token(), "first"),
+                () -> payments.approveByToken(userId, second.token(), "second"));
+
+        assertThat(results).containsExactly(200, 200);
+        assertBalances(80_000, 19_600);
+        assertThat(eventTypes()).containsExactly("payment.approved", "payment.approved");
+    }
+
     @Test
     void expiredLinkStaysUnassigned() {
         var link = payments.create(merchantId, "link", new CreatePaymentRequest(null, 10_000, "shared", 10));

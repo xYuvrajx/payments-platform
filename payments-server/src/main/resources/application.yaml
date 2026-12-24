@@ -33,6 +33,11 @@ spring:
       # give up fast when Redis is down
       timeout: 500ms
       connect-timeout: 500ms
+  task:
+    scheduling:
+      pool:
+        # one thread per job: a slow webhook must not hold up expiry or the outbox
+        size: 3
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -41,7 +46,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8092}
-  # Tomcat uses X-Forwarded-For to get the client's IP from trusted proxies.
+  # Tomcat takes the client IP from X-Forwarded-For, trusted proxies only
   forward-headers-strategy: native
 
 jwt:

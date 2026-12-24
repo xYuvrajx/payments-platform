@@ -4,9 +4,10 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 
-// webhooks are sent from the server, so a URL back to it or its network could reach Caddy's admin API or the cloud metadata service
+// a URL back to the server or its network could reach Caddy's admin API or the cloud metadata service
 final class WebhookUrls {
 
+    private static final String NOT_A_URL = "must be a full address, like https://shop.example/webhooks";
     private static final String NOT_PUBLIC = "must point at a public address";
 
     private WebhookUrls() {}
@@ -16,9 +17,9 @@ final class WebhookUrls {
         try {
             uri = URI.create(url);
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("is not a valid URL");
+            throw new IllegalArgumentException(NOT_A_URL);
         }
-        if (uri.getHost() == null) throw new IllegalArgumentException("is not a valid URL");
+        if (uri.getHost() == null) throw new IllegalArgumentException(NOT_A_URL);
 
         try {
             for (InetAddress address : InetAddress.getAllByName(uri.getHost())) {

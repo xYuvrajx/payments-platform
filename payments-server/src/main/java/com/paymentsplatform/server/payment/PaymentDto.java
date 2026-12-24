@@ -16,9 +16,9 @@ public final class PaymentDto {
 
     // no customerUpiId makes a payment link
     public record CreatePaymentRequest(
-            @Size(max = 40) String customerUpiId,
+            @Size(max = 40, message = "UPI ID can be at most 40 characters") String customerUpiId,
             @Min(value = 100, message = "must be at least ₹1") @Max(value = 10_000_000, message = "must be at most ₹1,00,000") long amountPaise,
-            @NotBlank @Size(max = 100) String orderRef,
+            @NotBlank(message = "Order reference can't be empty") @Size(max = 100, message = "Order reference can be at most 100 characters") String orderRef,
             @Min(1) @Max(1440) int expiresInMinutes
     ) {
         public CreatePaymentRequest {

@@ -45,6 +45,6 @@ class WebhookUrlsTests {
     void refusesUrlsWithoutAHost(String url) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> WebhookUrls.requirePublic(url));
 
-        assertThat(ex.getMessage()).isEqualTo("is not a valid URL");
+        assertThat(ex.getMessage()).isEqualTo("must be a full address, like https://shop.example/webhooks");
     }
 }

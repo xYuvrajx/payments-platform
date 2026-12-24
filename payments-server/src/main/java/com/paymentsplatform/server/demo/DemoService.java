@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
-// a new customer for each visitor, with a week of history made by the same services real customers use
+// a new customer for each visitor, with a week of history made by the real services
 @Service
 public class DemoService {
 
@@ -45,14 +45,14 @@ public class DemoService {
     @Transactional
     public String createAccount() {
         Long userId = users.createDemoCustomer("demo-" + UUID.randomUUID() + "@demo.invalid", "Riya Sharma", passwordEncoder.encode(PIN));
-        accounts.createForUser(userId, "riya." + userId + "@pay");
+        accounts.createForUser(userId, freeUpiId("riya." + userId));
         Account riya = accounts.findByUserId(userId).orElseThrow();
 
         Account aman = wallet("aman.verma@pay");
         Account neha = wallet("neha.kapoor@pay");
         Account books = wallet("cornerbooks@pay");
         Account coffee = wallet("bluecup@pay");
-        // demos share these wallets, so lock all four up front or two demos could deadlock
+        // shared by every demo: locked up front to avoid deadlocks
         accounts.lockWallets(List.of(aman.id(), neha.id(), books.id(), coffee.id()));
 
         addMoney(riya, 500_000);
@@ -75,6 +75,12 @@ public class DemoService {
         request(riya, books, "#1058", 64_500);
 
         return jwtService.createToken(userId);
+    }
+
+    // anyone can sign up as riya.<number>
+    private String freeUpiId(String handle) {
+        boolean taken = accounts.findWalletByUpiId(handle + "@pay").isPresent();
+        return taken ? handle + "." + UUID.randomUUID().toString().substring(0, 4) + "@pay" : handle + "@pay";
     }
 
     private Account wallet(String upiId) {

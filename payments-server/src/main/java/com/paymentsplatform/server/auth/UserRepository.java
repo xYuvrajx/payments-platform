@@ -26,7 +26,7 @@ public class UserRepository {
                 .single();
     }
 
-    // 'no login' is not a bcrypt hash, so the account ends with its first token
+    // 'no login' is not a bcrypt hash: the account ends with its first token
     public Long createDemoCustomer(String email, String name, String pinHash) {
         return jdbc.sql("""
                         INSERT INTO users (email, password_hash, name, role, pin_hash, demo)

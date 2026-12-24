@@ -1,9 +1,12 @@
 package com.paymentsplatform.server;
 
+import com.paymentsplatform.server.account.AccountRepository;
 import com.paymentsplatform.server.auth.AuthDto.LoginRequest;
 import com.paymentsplatform.server.auth.AuthDto.MeResponse;
 import com.paymentsplatform.server.auth.AuthService;
 import com.paymentsplatform.server.auth.PinService;
+import com.paymentsplatform.server.auth.User.Role;
+import com.paymentsplatform.server.auth.UserRepository;
 import com.paymentsplatform.server.demo.DemoService;
 import com.paymentsplatform.server.ledger.LedgerRepository;
 import com.paymentsplatform.server.ledger.PassbookEntry;
@@ -33,6 +36,8 @@ class DemoServiceTests {
 
     @Autowired DemoService demos;
     @Autowired AuthService auth;
+    @Autowired UserRepository users;
+    @Autowired AccountRepository accounts;
     @Autowired PinService pins;
     @Autowired PaymentService payments;
     @Autowired LedgerRepository ledger;
@@ -70,13 +75,24 @@ class DemoServiceTests {
     }
 
     @Test
+    void startsWhenUpiIdIsTaken() {
+        Long userId = users.create("riya@example.com", "unused", "Riya", Role.CUSTOMER, "unused");
+        accounts.createForUser(userId, "riya." + (userId + 1) + "@pay");
+
+        Long demoId = userIdOf(demos.createAccount());
+
+        assertThat(demoId).isEqualTo(userId + 1);
+        assertThat(auth.me(demoId).upiId()).matches("riya\\." + demoId + "\\.[0-9a-f]{4}@pay");
+    }
+
+    @Test
     void sampleAccountsCannotLogIn() {
         var error = assertThrows(ResponseStatusException.class, () -> auth.login(new LoginRequest("cornerbooks@demo.invalid", "no login")));
 
         assertThat(error.getStatusCode().value()).isEqualTo(401);
     }
 
-    // demos share four wallets, so this deadlocks if they lock them in different orders
+    // deadlocks if demos lock the four shared wallets in different orders
     @Test
     void manyDemosAtOnce() throws Exception {
         int count = 20;

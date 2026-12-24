@@ -29,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RateLimiter rateLimiter;
+    private final String dummyHash;
 
     public AuthService(UserRepository users, MerchantRepository merchants, AccountRepository accounts, PasswordEncoder passwordEncoder, JwtService jwtService, RateLimiter rateLimiter) {
         this.users = users;
@@ -37,6 +38,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.rateLimiter = rateLimiter;
+        this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
     @Transactional
@@ -68,8 +70,10 @@ public class AuthService {
         rateLimiter.checkLogin(email);
         Optional<User> found = users.findByEmail(email);
 
-        boolean validLogin = found.isPresent() && !tooLongForBcrypt(request.password()) && passwordEncoder.matches(request.password(), found.get().passwordHash());
-        if (!validLogin) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
+        // an unknown email takes as long as a wrong password
+        String hash = found.map(User::passwordHash).orElse(dummyHash);
+        boolean passwordMatches = !tooLongForBcrypt(request.password()) && passwordEncoder.matches(request.password(), hash);
+        if (found.isEmpty() || !passwordMatches) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
 
         User user = found.get();
         return jwtService.createToken(user.id());

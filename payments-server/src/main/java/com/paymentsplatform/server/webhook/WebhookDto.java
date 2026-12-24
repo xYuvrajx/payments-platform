@@ -12,7 +12,10 @@ public final class WebhookDto {
     private WebhookDto() {}
 
     public record SetWebhookRequest(
-            @NotBlank @Size(max = 2048) @Pattern(regexp = "https?://\\S+", message = "must start with http:// or https://") String url
+            @NotBlank(message = "can't be empty")
+            @Size(max = 2048, message = "can be at most 2048 characters")
+            @Pattern(regexp = "https?://\\S+", message = "must start with http:// or https://")
+            String url
     ) {
         public SetWebhookRequest {
             if (url != null) url = url.strip();
