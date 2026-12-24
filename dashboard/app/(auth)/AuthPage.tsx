@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { homeFor } from "@/components/AuthGuard";
+import EarlyPress from "@/app/(landing)/EarlyPress";
 import Badge from "@/components/Badge";
 import DemoButton from "@/components/DemoButton";
 import FieldError from "@/components/FieldError";
@@ -12,7 +12,6 @@ import Logo from "@/components/Logo";
 import PinInput from "@/components/PinInput";
 import { api, ApiError, hasToken, saveToken } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
-import type { Me } from "@/lib/types";
 import PasswordInput from "./PasswordInput";
 import styles from "./AuthPage.module.css";
 
@@ -46,7 +45,7 @@ export default function AuthPage({ mode, wanted, expired }: Props) {
   const next = safePath(wanted);
   const payLink = next?.startsWith("/pay/") ?? false;
   const ended = payLink ? "Your session has ended. Log in again to pay this request." : "Your session has ended. Log in again, or start a new demo.";
-  const message = showExpired ? ended : payLink ? (isLogin ? "Log in to pay this request." : "Create a wallet to pay this request.") : "";
+  const message = showExpired ? ended : payLink ? (isLogin ? "Log in with a personal account to pay this request." : "Create a wallet to pay this request.") : "";
   const otherPage = (isLogin ? "/signup" : "/login") + (next ? `?next=${encodeURIComponent(next)}` : "");
 
   useEffect(() => {
@@ -83,13 +82,14 @@ export default function AuthPage({ mode, wanted, expired }: Props) {
       const { path, body } = authCall();
       const response = await api<{ token: string }>(path, { method: "POST", body });
       saveToken(response.token);
-      const me = await api<Me>("/me");
-      router.replace(next ?? homeFor(me.role));
+      // a shop that logs in is sent on from /home
+      router.replace(next ?? (isBusiness ? "/merchant" : "/home"));
     } catch (e) {
       setBusy(false);
       if (!(e instanceof ApiError)) throw e;
       setFieldErrors(e.fieldErrors);
-      setError(Object.keys(e.fieldErrors).length > 0 ? "" : e.message);
+      const reason = e.status === 429 ? "Too many tries. Wait a few seconds and try again." : e.message;
+      setError(Object.keys(e.fieldErrors).length > 0 ? "" : reason);
     }
   }
 
@@ -101,6 +101,7 @@ export default function AuthPage({ mode, wanted, expired }: Props) {
 
   return (
     <main className={styles.page} data-mode={mode}>
+      <EarlyPress />
       <section className={styles.brand}>
         <Link href="/" className={styles.logo}>
           <Logo onBrand />
@@ -219,6 +220,7 @@ export default function AuthPage({ mode, wanted, expired }: Props) {
                     autoComplete="off"
                     spellCheck={false}
                     pattern="[a-z0-9.]{3,30}"
+                    title="3 to 30 letters, digits or dots"
                     aria-invalid={!!fieldErrors.upiHandle}
                   />
                   <span className={styles.suffix}>@pay</span>
@@ -230,7 +232,18 @@ export default function AuthPage({ mode, wanted, expired }: Props) {
               {!isBusiness && (
                 <label>
                   4-digit PIN
-                  <PinInput value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} required aria-invalid={!!fieldErrors.pin} />
+                  <PinInput
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                    onPaste={(e) => {
+                      // maxLength would cut "12 34" before the space is removed
+                      e.preventDefault();
+                      setPin(e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4));
+                    }}
+                    required
+                    title="4 digits"
+                    aria-invalid={!!fieldErrors.pin}
+                  />
                   <FieldError message={fieldErrors.pin} />
                   {!fieldErrors.pin && <span className="hint">Needed to send or pay</span>}
                 </label>
@@ -239,7 +252,7 @@ export default function AuthPage({ mode, wanted, expired }: Props) {
           )}
 
           {error && (
-            <p className="error" role="alert">
+            <p className="notice failure" role="alert">
               {error}
             </p>
           )}

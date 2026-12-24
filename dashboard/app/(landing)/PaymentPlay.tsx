@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import Badge, { type Tone } from "@/components/Badge";
 import LedgerSheet, { type LedgerRow } from "@/components/LedgerSheet";
+import { ignoreHeldEnter } from "@/lib/keyboard";
 import styles from "./PaymentPlay.module.css";
 
 type Step = {
@@ -57,6 +58,12 @@ export default function PaymentPlay() {
   const [index, setIndex] = useState(0);
   const step = STEPS[index];
 
+  // a double click would skip the paid step
+  function advance(event: MouseEvent) {
+    if (event.detail > 1) return;
+    setIndex((index + 1) % STEPS.length);
+  }
+
   return (
     <div className={styles.play}>
       <div className={styles.request}>
@@ -66,7 +73,7 @@ export default function PaymentPlay() {
           <b>₹320.00</b>
         </p>
         <p className={styles.detail}>{step.detail}</p>
-        <button type="button" className={index === 0 ? undefined : "secondary"} onClick={() => setIndex((index + 1) % STEPS.length)}>
+        <button type="button" className={index === 0 ? undefined : "secondary"} onClick={advance} onKeyDown={ignoreHeldEnter}>
           {step.action}
         </button>
       </div>

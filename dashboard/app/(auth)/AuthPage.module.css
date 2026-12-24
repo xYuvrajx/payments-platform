@@ -131,6 +131,16 @@
   padding: 10px 0;
 }
 
+@media (hover: hover) {
+  .switch a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .kind label:hover:not(:has(input:checked)) {
+    color: var(--ink);
+  }
+}
+
 .newHere {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -238,6 +248,17 @@
   pointer-events: none;
 }
 
+/* short laptop screens: the page fits without scrolling */
+@media (min-width: 960px) and (max-height: 779px) {
+  .request {
+    margin-right: 0;
+  }
+
+  .ledger {
+    display: none;
+  }
+}
+
 /* phones and tablets: a white sheet over the blue page, with the request tucked behind it */
 @media (max-width: 959px) {
   .page {
@@ -316,6 +337,10 @@
     padding: 32px 0;
   }
 
+  .brand {
+    grid-template-columns: minmax(0, 420px);
+  }
+
   .formSide {
     justify-self: center;
     width: 524px;
@@ -345,5 +370,6 @@
 @media (max-width: 459px) {
   .stacksOnPhone {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
   }
 }

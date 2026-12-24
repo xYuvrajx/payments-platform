@@ -33,6 +33,13 @@
   font-size: 15px;
 }
 
+/* iPhones zoom in on fields under 16px */
+@media (pointer: coarse) {
+  .search input {
+    font-size: 16px;
+  }
+}
+
 @container (max-width: 799px) {
   .search {
     order: -1;
@@ -53,6 +60,24 @@
 
   .tools :global(.chips) button {
     flex-shrink: 0;
+  }
+}
+
+@container (max-width: 299px) {
+  .tools :global(.chips) {
+    padding-right: 28px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+}
+
+.toolsLoading {
+  height: var(--control-small);
+}
+
+@container (max-width: 799px) {
+  .toolsLoading {
+    height: calc(2 * var(--control-small) + 12px);
+    mask: linear-gradient(#000 var(--control-small), transparent 0 calc(100% - var(--control-small)), #000 0);
   }
 }
 

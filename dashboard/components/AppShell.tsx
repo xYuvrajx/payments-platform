@@ -57,14 +57,14 @@ export default function AppShell({ nav, assistant, children }: { nav: NavItem[];
       </a>
 
       {me.demo && (
-        <p className={styles.demo}>
+        <aside className={styles.demo} aria-label="Demo account">
           <span>
             Demo account, PIN <b>{DEMO_PIN}</b>
           </span>
           <a href="/signup" onClick={signUp}>
             Create your own account
           </a>
-        </p>
+        </aside>
       )}
 
       <aside className={styles.sidebar}>

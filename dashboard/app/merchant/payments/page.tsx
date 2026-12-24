@@ -31,6 +31,7 @@ export default function PaymentsPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
+  const list = useRef<HTMLElement>(null);
   const lastLoad = useRef(0);
 
   const load = useCallback(async () => {
@@ -52,7 +53,9 @@ export default function PaymentsPage() {
 
   useEffect(() => {
     // the overview links here with ?show=waiting
-    if (new URLSearchParams(window.location.search).get("show") === "waiting") setFilter("waiting");
+    const show = new URLSearchParams(window.location.search).get("show");
+    const linked = FILTERS.find((option) => option.value === show);
+    if (linked) setFilter(linked.value);
     load();
   }, [load]);
 
@@ -62,20 +65,33 @@ export default function PaymentsPage() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  function refunded(message: string) {
+  // for when the pressed button goes away
+  function focusList() {
+    list.current?.focus({ preventScroll: true });
+  }
+
+  function refunded(message: string, inFull: boolean) {
     setRefunding(null);
+    if (inFull) focusList();
     setNotice(message);
     load();
   }
 
   function retry() {
     setError("");
+    focusList();
     load();
+  }
+
+  function changeFilter(value: Filter) {
+    setFilter(value);
+    window.history.replaceState(null, "", value === "all" ? "/merchant/payments" : `/merchant/payments?show=${value}`);
   }
 
   function showAll() {
     setSearch("");
-    setFilter("all");
+    changeFilter("all");
+    focusList();
   }
 
   const query = search.trim().toLowerCase();
@@ -102,12 +118,12 @@ export default function PaymentsPage() {
         </p>
       )}
 
-      <section className="card">
+      <section ref={list} className="card" tabIndex={-1}>
         {payments && payments.length > 0 && (
           <div className={styles.tools}>
             <div className="chips" role="group" aria-label="Show">
               {FILTERS.map((option) => (
-                <button key={option.value} type="button" aria-pressed={filter === option.value} onClick={() => setFilter(option.value)}>
+                <button key={option.value} type="button" aria-pressed={filter === option.value} onClick={() => changeFilter(option.value)}>
                   {option.label}
                   <span className={styles.count}>{payments.filter(option.matches).length}</span>
                 </button>
@@ -121,7 +137,12 @@ export default function PaymentsPage() {
           </div>
         )}
 
-        {payments === null && !error && <div className={`skeleton ${styles.loading}`} />}
+        {payments === null && !error && (
+          <>
+            <div className={`skeleton ${styles.toolsLoading}`} />
+            <div className={`skeleton ${styles.loading}`} />
+          </>
+        )}
         {payments === null && error && (
           <div className="empty load-error">
             <p role="alert">{error}</p>

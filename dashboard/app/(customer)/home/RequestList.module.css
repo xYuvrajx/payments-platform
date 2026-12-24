@@ -69,6 +69,15 @@
   font-weight: 500;
 }
 
+@media (max-width: 359px) {
+  .merchant {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
 .detail {
   font-size: 13px;
   color: var(--muted);

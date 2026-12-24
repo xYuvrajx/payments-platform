@@ -65,6 +65,12 @@
   align-items: start;
 }
 
+@container (max-width: 479px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .share {
   display: flex;
   flex-direction: column;
@@ -102,6 +108,12 @@
 
 .linkRow button {
   flex: 1;
+}
+
+@container (max-width: 299px) {
+  .next {
+    grid-column: 1 / -1;
+  }
 }
 
 @container (min-width: 480px) {

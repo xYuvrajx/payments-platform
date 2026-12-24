@@ -17,6 +17,8 @@
 }
 
 .skip:focus {
+  outline: 2px solid var(--on-brand);
+  outline-offset: -4px;
   transform: none;
 }
 
@@ -181,6 +183,11 @@
   text-align: center;
   color: var(--muted);
   text-decoration: none;
+}
+
+/* the bar touches the screen edges */
+.tab:focus-visible {
+  outline-offset: -3px;
 }
 
 .tab svg {

@@ -27,7 +27,7 @@ export type PaymentRequest = {
 };
 
 // forYou is false for a payment link nobody has paid yet
-export type PayPage = {
+export type PayDetails = {
   token: string;
   merchantName: string;
   merchantUpiId: string;

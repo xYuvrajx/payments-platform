@@ -4,6 +4,7 @@ export const TOKEN_KEY = "token";
 export const DEMO_PIN = "1234";
 
 const UNREACHABLE = "Can't reach the server. Check your connection and try again.";
+const STORAGE_BLOCKED = "This browser is blocking site storage, so you can't stay logged in. Allow it for this site and try again.";
 const UNCONFIRMED = "No answer from the server. Try again with the same details and it won't go through twice.";
 
 export class ApiError extends Error {
@@ -17,8 +18,21 @@ export class ApiError extends Error {
   }
 }
 
+// localStorage throws when the browser blocks site data
+function readToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    throw new ApiError(0, STORAGE_BLOCKED);
+  }
+}
+
 export function hasToken() {
-  return localStorage.getItem(TOKEN_KEY) !== null;
+  try {
+    return readToken() !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function saveToken(token: string) {
@@ -65,7 +79,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const noAnswer = options.idempotencyKey ? UNCONFIRMED : UNREACHABLE;
 
   const headers: Record<string, string> = {};
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = readToken();
   if (token && !isAuthCall) headers["Authorization"] = `Bearer ${token}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;

@@ -5,6 +5,7 @@ import AskAssistant from "@/components/AskAssistant";
 import DemoButton from "@/components/DemoButton";
 import Logo from "@/components/Logo";
 import { hasAssistant } from "@/lib/assistant";
+import EarlyPress from "./EarlyPress";
 import PaymentPlay from "./PaymentPlay";
 import SkipWhenLoggedIn from "./SkipWhenLoggedIn";
 import customerHome from "./images/customer-home.webp";
@@ -27,6 +28,7 @@ export default function LandingPage() {
   return (
     <>
       <SkipWhenLoggedIn />
+      <EarlyPress />
 
       <div className={styles.hero}>
         <header className={styles.header}>

@@ -76,6 +76,10 @@
   gap: var(--group-gap);
 }
 
+.keyRow :global(.secret) {
+  word-break: break-all;
+}
+
 .keyRow button {
   min-width: 110px;
 }
@@ -154,6 +158,11 @@
 @container (max-width: 320px) {
   .method {
     display: block;
+  }
+
+  .path {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

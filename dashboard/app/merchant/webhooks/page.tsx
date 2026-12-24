@@ -20,6 +20,7 @@ export default function WebhooksPage() {
   const [showSecret, setShowSecret] = useState(false);
   const [confirmingRotate, setConfirmingRotate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [deliveriesNotice, setDeliveriesNotice] = useState("");
   const [replayError, setReplayError] = useState<{ id?: number; message: string } | null>(null);
@@ -92,6 +93,7 @@ export default function WebhooksPage() {
     // a late settings load would put the old URL back
     if (busy || !settings) return;
     setBusy(true);
+    setSaving(true);
     setNotice("");
     setSecretNotice("");
     setError("");
@@ -105,6 +107,7 @@ export default function WebhooksPage() {
       else setError(e.message);
     } finally {
       setBusy(false);
+      setSaving(false);
     }
   }
 
@@ -133,7 +136,8 @@ export default function WebhooksPage() {
     run(async () => {
       const pressed = document.activeElement;
       const { replayedCount } = await api<{ replayedCount: number }>("/merchant/webhook-deliveries/replay-failed", { method: "POST" });
-      setDeliveriesNotice(replayedCount === 1 ? "Sending 1 failed delivery again." : `Sending ${replayedCount} failed deliveries again.`);
+      if (replayedCount === 0) setDeliveriesNotice("No failed deliveries left to send again.");
+      else setDeliveriesNotice(replayedCount === 1 ? "Sending 1 failed delivery again." : `Sending ${replayedCount} failed deliveries again.`);
       await loadDeliveries();
       if (document.activeElement === pressed) refreshButton.current?.focus();
     }, (message) => setReplayError({ message }));
@@ -175,12 +179,22 @@ export default function WebhooksPage() {
             <form className={styles.urlForm} onSubmit={saveUrl} onKeyDown={ignoreHeldEnter}>
               <label>
                 Your server&apos;s URL
-                <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} required placeholder={settings ? "https://your-shop.example/webhooks" : ""} aria-invalid={!!urlError} />
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setUrlError("");
+                  }}
+                  required
+                  placeholder={settings ? "https://your-shop.example/webhooks" : ""}
+                  aria-invalid={!!urlError}
+                />
                 <FieldError message={urlError} />
                 {!urlError && <span className="hint">We POST payment.approved, payment.declined, payment.expired and payment.refunded events here. Answer with a 2xx within 10 seconds.</span>}
               </label>
               <button type="submit" aria-disabled={busy || !settings}>
-                Save
+                {saving ? "Saving…" : "Save"}
               </button>
             </form>
             {settings && !settings.url && <p className={`notice warn ${styles.offNotice}`}>Webhooks are off until you save a URL. Events aren&apos;t kept to send later.</p>}
@@ -252,9 +266,12 @@ export default function WebhooksPage() {
 
         {deliveries === null && !deliveriesError && <div className={`skeleton ${styles.loading}`} />}
         {deliveriesError && (
-          <p className="empty" role="alert">
-            {deliveriesError}
-          </p>
+          <div className="empty load-error">
+            <p role="alert">{deliveriesError}</p>
+            <button type="button" className="secondary small" onClick={loadDeliveries}>
+              Try again
+            </button>
+          </div>
         )}
         {deliveries?.length === 0 && (
           <p className="empty">
@@ -305,7 +322,7 @@ export default function WebhooksPage() {
                     <td className={styles.date}>{formatDateTime(delivery.createdAt)}</td>
                     <td className={styles.actions}>
                       {delivery.status !== "PENDING" && (
-                        <button type="button" className={delivery.status === "DEAD" ? "secondary small" : "ghost small"} aria-disabled={busy} onClick={() => replay(delivery)}>
+                        <button type="button" className={delivery.status === "DEAD" ? "secondary small" : "ghost small"} aria-label={`Replay ${delivery.eventType} for order ${delivery.orderRef}`} aria-disabled={busy} onClick={() => replay(delivery)}>
                           Replay
                         </button>
                       )}

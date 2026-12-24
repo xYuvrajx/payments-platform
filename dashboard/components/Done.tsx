@@ -1,12 +1,19 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
 import Icon from "./Icon";
 import styles from "./Done.module.css";
 
 type Props = { amount: string; title: string; detail?: string; children: ReactNode };
 
 export default function Done({ amount, title, detail, children }: Props) {
+  const block = useRef<HTMLDivElement>(null);
+
+  // the submit button that had focus is gone
+  useEffect(() => block.current?.focus({ preventScroll: true }), []);
+
   return (
-    <div className={styles.done} role="status">
+    <div ref={block} className={styles.done} role="status" tabIndex={-1}>
       <span className={styles.tick}>
         <Icon name="check" size={28} />
       </span>

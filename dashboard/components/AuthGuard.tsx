@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api, ApiError, hasToken, TOKEN_KEY } from "@/lib/api";
+import { api, ApiError, hasToken, logout, TOKEN_KEY } from "@/lib/api";
 import type { Me, Role } from "@/lib/types";
+import Logo from "./Logo";
 import styles from "./AuthGuard.module.css";
 
 type Session = {
@@ -70,11 +71,15 @@ export default function AuthGuard({ role, children }: { role: Role; children: Re
   if (error) {
     return (
       <main className={styles.failed}>
+        <Logo />
         <p className="notice failure" role="alert">
           {error}
         </p>
         <button type="button" onClick={() => window.location.reload()}>
           Try again
+        </button>
+        <button type="button" className="link" onClick={() => logout()}>
+          Log out
         </button>
       </main>
     );

@@ -16,6 +16,7 @@ const QUICK_AMOUNTS = [500, 1000, 2000];
 export default function AddMoneyPage() {
   const { me, reloadMe } = useMe();
   const [amount, setAmount] = useState("");
+  const [pay, setPay] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [amountError, setAmountError] = useState("");
@@ -27,6 +28,18 @@ export default function AddMoneyPage() {
   useEffect(() => {
     reloadMe().catch(() => {});
   }, [reloadMe]);
+
+  // a pay page the customer is short for sends the missing amount and its own token
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setAmount(params.get("amount") ?? "");
+    setPay(params.get("pay") ?? "");
+  }, []);
+
+  // on touch screens this would open the keyboard over the page
+  useEffect(() => {
+    if (!added && matchMedia("(pointer: fine)").matches) amountInput.current?.focus();
+  }, [added]);
 
   function changeAmount(text: string) {
     setAmount(text);
@@ -83,15 +96,15 @@ export default function AddMoneyPage() {
             <button type="button" className="secondary" onClick={addMore}>
               Add more
             </button>
-            <Link href="/home" className="button-link">
-              Back to home
+            <Link href={pay ? `/pay/${pay}` : "/home"} className="button-link">
+              {pay ? "Back to payment" : "Back to home"}
             </Link>
           </Done>
         ) : (
           <form className="stack" onSubmit={handleSubmit} onKeyDown={ignoreHeldEnter}>
             <label>
               Amount
-              <AmountInput ref={amountInput} value={amount} onChange={(e) => changeAmount(e.target.value)} autoFocus aria-invalid={!!amountError} />
+              <AmountInput ref={amountInput} value={amount} onChange={(e) => changeAmount(e.target.value)} aria-invalid={!!amountError} />
               {amountError ? <FieldError message={amountError} /> : <span className="hint">₹1 to ₹1,00,000 at a time</span>}
             </label>
 
@@ -108,12 +121,10 @@ export default function AddMoneyPage() {
                 <span>Balance now</span>
                 <span>{formatPaise(me.balancePaise)}</span>
               </p>
-              {valid && (
-                <p>
-                  <span>After adding</span>
-                  <b>{formatPaise(me.balancePaise + amountPaise)}</b>
-                </p>
-              )}
+              <p>
+                <span>After adding</span>
+                <b>{formatPaise(me.balancePaise + (valid ? amountPaise : 0))}</b>
+              </p>
             </div>
 
             {error && (

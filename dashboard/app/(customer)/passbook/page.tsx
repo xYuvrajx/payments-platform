@@ -18,14 +18,18 @@ const FILTERS: { value: Filter; label: string; matches: (entry: PassbookEntry) =
   { value: "out", label: "Money out", matches: (entry) => entry.amountPaise < 0 },
 ];
 
+// Back needs the full list at once to return to the same place in it
+let lastEntries: PassbookEntry[] | null = null;
+
 export default function PassbookPage() {
-  const [entries, setEntries] = useState<PassbookEntry[] | null>(null);
+  const [entries, setEntries] = useState(lastEntries);
   const [filter, setFilter] = useState<Filter>("all");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setEntries(await api<PassbookEntry[]>("/passbook"));
+      lastEntries = await api<PassbookEntry[]>("/passbook");
+      setEntries(lastEntries);
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       setError(e.message);
@@ -43,6 +47,7 @@ export default function PassbookPage() {
 
   const matches = FILTERS.find((option) => option.value === filter)!.matches;
   const shown = (entries ?? []).filter(matches);
+  const hasOlder = entries?.length === PASSBOOK_SIZE;
 
   return (
     <div className="page">
@@ -53,7 +58,7 @@ export default function PassbookPage() {
         </div>
       </div>
 
-      <section className="card">
+      <section className="card" aria-busy={entries === null && !error}>
         {entries && entries.length > 0 && (
           <div className="chips" role="group" aria-label="Show">
             {FILTERS.map((option) => (
@@ -65,7 +70,7 @@ export default function PassbookPage() {
         )}
 
         {entries === null && !error && <div className={`skeleton ${styles.loading}`} />}
-        {entries === null && error && (
+        {error && (
           <div className="empty load-error">
             <p role="alert">{error}</p>
             <button type="button" className="secondary small" onClick={retry}>
@@ -78,9 +83,13 @@ export default function PassbookPage() {
             No money in or out yet. <Link href="/add-money">Add money</Link> to get started.
           </p>
         )}
-        {entries && entries.length > 0 && shown.length === 0 && <p className="empty">{filter === "in" ? "No money in yet." : "No money out yet."}</p>}
+        {entries && entries.length > 0 && shown.length === 0 && (
+          <p className="empty">
+            No money {filter} {hasOlder ? `in your latest ${PASSBOOK_SIZE} entries` : "yet"}.
+          </p>
+        )}
         {entries && shown.length > 0 && <PassbookTable entries={entries} show={matches} showBalance />}
-        {entries?.length === PASSBOOK_SIZE && <p className={`hint ${styles.more}`}>Showing your latest {PASSBOOK_SIZE} entries</p>}
+        {hasOlder && <p className={`hint ${styles.more}`}>Showing your latest {PASSBOOK_SIZE} entries</p>}
       </section>
     </div>
   );

@@ -9,7 +9,14 @@ export default function PasswordInput(props: Omit<ComponentProps<"input">, "type
   return (
     <span className={styles.box}>
       <input {...props} type={visible ? "text" : "password"} />
-      <button type="button" className={styles.reveal} onClick={() => setVisible(!visible)}>
+      {/* pressing it keeps the caret in the field */}
+      <button
+        type="button"
+        className={styles.reveal}
+        aria-label={visible ? "Hide password" : "Show password"}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setVisible(!visible)}
+      >
         {visible ? "Hide" : "Show"}
       </button>
     </span>

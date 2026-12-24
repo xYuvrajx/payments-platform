@@ -50,6 +50,10 @@
   box-sizing: border-box;
 }
 
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   font: 16px/1.5 var(--sans);
@@ -219,6 +223,12 @@ button.link {
 
 /* touch screens keep :hover after a tap */
 @media (hover: hover) {
+  .card-head a:hover,
+  .empty a:hover,
+  .notice a:hover {
+    color: var(--brand-hover);
+  }
+
   button:hover:not([aria-disabled="true"]) {
     background: var(--brand-hover);
     border-color: var(--brand-hover);
@@ -363,6 +373,10 @@ button.link {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   container-type: inline-size;
+}
+
+.card:focus {
+  outline: none;
 }
 
 .card-head {

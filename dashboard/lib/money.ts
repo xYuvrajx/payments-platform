@@ -35,7 +35,7 @@ export function formatTime(iso: string) {
 }
 
 function joinAmPm(text: string) {
-  return text.replace(/ ([ap]m)$/, "\u00a0$1");
+  return text.replace(/\s([ap]m)$/i, (_, half) => `\u00a0${half.toLowerCase()}`);
 }
 
 // 2% fee, rounded half up like the server

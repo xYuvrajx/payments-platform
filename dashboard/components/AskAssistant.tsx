@@ -35,6 +35,7 @@ export function AskButton({ className = "", onClick, children }: ButtonProps) {
 // one dialog that several buttons can open
 export function useAssistant() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const openedAt = useRef(0);
@@ -44,14 +45,19 @@ export function useAssistant() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight });
+    log.current?.lastElementChild?.scrollIntoView({ block: "start" });
   }, [entries]);
 
   function openAssistant() {
     dialog.current?.showModal();
     openedAt.current = performance.now();
-    // on phones the keyboard would cover the suggestions
-    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+    moveFocus();
+  }
+
+  // on phones the keyboard would cover the suggestions and answers
+  function moveFocus() {
+    const target = window.matchMedia("(pointer: fine)").matches ? input : heading;
+    target.current?.focus();
   }
 
   async function ask(question: string) {
@@ -62,6 +68,12 @@ export function useAssistant() {
     const result = await send(question);
     setEntries((all) => [...all.slice(0, -1), { question, ...result }]);
     setBusy(false);
+  }
+
+  // the pressed button goes away
+  function askFromButton(question: string) {
+    ask(question);
+    moveFocus();
   }
 
   function submit(event: FormEvent) {
@@ -88,7 +100,9 @@ export function useAssistant() {
     >
       <div className={styles.body}>
         <div className={styles.head}>
-          <h2>Ask AI about this</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            Ask AI about this
+          </h2>
           <button type="button" className={`ghost ${styles.close}`} onClick={() => dialog.current?.close()} aria-label="Close">
             <Icon name="close" />
           </button>
@@ -99,7 +113,7 @@ export function useAssistant() {
             <div className={styles.start}>
               <p>Answers come from the project&apos;s README and docs. Try one of these, or ask your own.</p>
               {SUGGESTIONS.map((question) => (
-                <button key={question} type="button" className={`secondary ${styles.suggestion}`} onClick={() => ask(question)}>
+                <button key={question} type="button" className={`secondary ${styles.suggestion}`} onClick={() => askFromButton(question)}>
                   {question}
                   <Icon name="chevron" size={16} />
                 </button>
@@ -114,7 +128,7 @@ export function useAssistant() {
               {entry.error && (
                 <div className={`notice failure ${styles.failed}`}>
                   <p>{entry.error}</p>
-                  <button type="button" className="link" onClick={() => ask(entry.question)}>
+                  <button type="button" className="link" onClick={() => askFromButton(entry.question)}>
                     Try again
                   </button>
                 </div>

@@ -19,6 +19,11 @@
   text-wrap: balance;
 }
 
-.page a {
+.logo {
+  color: inherit;
+  text-decoration: none;
+}
+
+.text + a {
   margin-top: 12px;
 }

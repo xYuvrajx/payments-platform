@@ -7,6 +7,10 @@
   text-align: center;
 }
 
+.done:focus {
+  outline: none;
+}
+
 .tick {
   display: grid;
   place-items: center;

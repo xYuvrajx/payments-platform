@@ -31,10 +31,16 @@ export default function RequestPaymentPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<PaymentRequest | null>(null);
+  const card = useRef<HTMLElement>(null);
+  const customerInput = useRef<HTMLInputElement>(null);
   const amountInput = useRef<HTMLInputElement>(null);
 
   const amountPaise = parseRupees(amount);
   const valid = amountPaise !== null && amountProblem(amountPaise) === null;
+
+  function clearFieldError(field: string) {
+    setFieldErrors((errors) => ({ ...errors, [field]: "" }));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,9 +62,11 @@ export default function RequestPaymentPage() {
       setCreated(await postOnce<PaymentRequest>("/merchant/payment-links", body));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      // 404 means the customer's UPI ID wasn't found
-      const errors = e.status === 404 ? { customerUpiId: e.message } : e.fieldErrors;
+      // 404 means the customer's UPI ID wasn't found, a 400 without fields that it belongs to a shop
+      const wrongCustomer = e.status === 404 || (e.status === 400 && Object.keys(e.fieldErrors).length === 0);
+      const errors: Record<string, string> = wrongCustomer ? { customerUpiId: e.message } : e.fieldErrors;
       setFieldErrors(errors);
+      if (errors.customerUpiId) customerInput.current?.focus();
       setError(Object.keys(errors).length > 0 ? "" : e.message);
     } finally {
       setBusy(false);
@@ -70,6 +78,7 @@ export default function RequestPaymentPage() {
     setAmount("");
     setOrderRef("");
     setCreated(null);
+    card.current?.focus();
   }
 
   return (
@@ -81,7 +90,7 @@ export default function RequestPaymentPage() {
         </div>
       </div>
 
-      <section className="card">
+      <section ref={card} className="card" tabIndex={-1}>
         {created ? (
           <Created payment={created} onAnother={requestAnother} />
         ) : (
@@ -108,8 +117,12 @@ export default function RequestPaymentPage() {
               <label>
                 Customer&apos;s UPI ID
                 <input
+                  ref={customerInput}
                   value={customer}
-                  onChange={(e) => setCustomer(e.target.value.toLowerCase())}
+                  onChange={(e) => {
+                    setCustomer(e.target.value.toLowerCase());
+                    clearFieldError("customerUpiId");
+                  }}
                   required
                   autoCapitalize="none"
                   autoComplete="off"
@@ -123,7 +136,16 @@ export default function RequestPaymentPage() {
 
             <label>
               Amount
-              <AmountInput ref={amountInput} value={amount} onChange={(e) => setAmount(e.target.value)} required aria-invalid={!!fieldErrors.amountPaise} />
+              <AmountInput
+                ref={amountInput}
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  clearFieldError("amountPaise");
+                }}
+                required
+                aria-invalid={!!fieldErrors.amountPaise}
+              />
               <FieldError message={fieldErrors.amountPaise} />
               {!fieldErrors.amountPaise && <span className="hint">{valid ? `You get ${formatPaise(amountPaise - platformFee(amountPaise))} after the 2% fee` : "We keep a 2% fee"}</span>}
             </label>
@@ -131,7 +153,17 @@ export default function RequestPaymentPage() {
             <div className={styles.pair}>
               <label>
                 Order reference
-                <input value={orderRef} onChange={(e) => setOrderRef(e.target.value)} required maxLength={100} placeholder="e.g. #1042" aria-invalid={!!fieldErrors.orderRef} />
+                <input
+                  value={orderRef}
+                  onChange={(e) => {
+                    setOrderRef(e.target.value);
+                    clearFieldError("orderRef");
+                  }}
+                  required
+                  maxLength={100}
+                  placeholder="e.g. #1042"
+                  aria-invalid={!!fieldErrors.orderRef}
+                />
                 <FieldError message={fieldErrors.orderRef} />
               </label>
 
@@ -154,7 +186,7 @@ export default function RequestPaymentPage() {
             )}
 
             <button type="submit" aria-disabled={busy}>
-              {target === "link" ? "Create link" : "Send request"}
+              {target === "link" ? (busy ? "Creating…" : "Create link") : busy ? "Sending…" : "Send request"}
             </button>
           </form>
         )}
@@ -185,10 +217,10 @@ function Created({ payment, onAnother }: { payment: PaymentRequest; onAnother: (
           )}
         </div>
       </div>
-      <Link href="/merchant/payments" className="button-link secondary">
+      <Link href="/merchant/payments" className={`button-link secondary ${styles.next}`}>
         See payments
       </Link>
-      <button type="button" className="secondary" onClick={onAnother}>
+      <button type="button" className={`secondary ${styles.next}`} onClick={onAnother}>
         New request
       </button>
     </Done>

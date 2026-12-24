@@ -16,7 +16,7 @@ export default function ApiKeysPage() {
   const [keys, setKeys] = useState<ApiKey[] | null>(null);
   const [keysError, setKeysError] = useState("");
   const [name, setName] = useState("");
-  const [created, setCreated] = useState<CreatedApiKey | null>(null);
+  const [newKeys, setNewKeys] = useState<CreatedApiKey[]>([]);
   const [revoking, setRevoking] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +45,8 @@ export default function ApiKeysPage() {
     setError("");
     setNameError("");
     try {
-      setCreated(await api<CreatedApiKey>("/merchant/api-keys", { method: "POST", body: { name } }));
+      const created = await api<CreatedApiKey>("/merchant/api-keys", { method: "POST", body: { name } });
+      setNewKeys((unsaved) => [created, ...unsaved]);
       setName("");
       load();
     } catch (e) {
@@ -57,25 +58,33 @@ export default function ApiKeysPage() {
     }
   }
 
+  function removeNewKey(id: number) {
+    setNewKeys((unsaved) => unsaved.filter((key) => key.id !== id));
+  }
+
   async function revoke(id: number) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
       await api(`/merchant/api-keys/${id}`, { method: "DELETE" });
-      // close the dialog before moving focus to Create key
-      flushSync(() => setRevoking(null));
-      createButton.current?.focus();
-      if (created?.id === id) setCreated(null);
-      load();
+      closeRevoked(id);
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       setError(e.message);
       // 409 means it was already revoked elsewhere
-      if (e.status === 409) load();
+      if (e.status === 409) closeRevoked(id);
     } finally {
       setBusy(false);
     }
+  }
+
+  function closeRevoked(id: number) {
+    // close the dialog before moving focus to Create key
+    flushSync(() => setRevoking(null));
+    createButton.current?.focus();
+    removeNewKey(id);
+    load();
   }
 
   const revokingKey = keys?.find((key) => key.id === revoking);
@@ -95,27 +104,38 @@ export default function ApiKeysPage() {
         </p>
       )}
 
-      {created && (
+      {newKeys.map((created) => (
         <NewKey
+          key={created.id}
           created={created}
           onDone={() => {
-            setCreated(null);
+            removeNewKey(created.id);
             createButton.current?.focus();
           }}
         />
-      )}
+      ))}
 
       <section className="card" aria-labelledby="create-title">
         <h2 id="create-title">Create a key</h2>
         <form className={styles.create} onSubmit={create} onKeyDown={ignoreHeldEnter}>
           <label>
             Key name
-            <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} placeholder="e.g. Shop server" aria-invalid={!!nameError} />
+            <input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameError("");
+              }}
+              required
+              maxLength={100}
+              placeholder="e.g. Shop server"
+              aria-invalid={!!nameError}
+            />
             <FieldError message={nameError} />
             {!nameError && <span className="hint">Name it after the server that will use it.</span>}
           </label>
           <button type="submit" ref={createButton} aria-disabled={busy}>
-            Create key
+            {busy && revoking === null ? "Creating…" : "Create key"}
           </button>
         </form>
       </section>
@@ -155,6 +175,7 @@ export default function ApiKeysPage() {
                       <button
                         type="button"
                         className="secondary small"
+                        aria-label={`Revoke ${key.name}`}
                         aria-disabled={busy}
                         onClick={() => {
                           if (busy) return;
@@ -243,9 +264,11 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
     `  }'`,
   ].join("\n");
 
+  const titleId = `new-key-${created.id}`;
+
   return (
-    <section className={`card ${styles.newKey}`} aria-labelledby="new-key-title">
-      <h2 id="new-key-title">Copy your new key now</h2>
+    <section className={`card ${styles.newKey}`} aria-labelledby={titleId}>
+      <h2 id={titleId}>Copy your new key now</h2>
       <p className="notice warn" role="status">
         This is the only time we show the “{created.name}” key. Store it on your server now; if you lose it, revoke it and create another.
       </p>
@@ -258,7 +281,9 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
           <span className="hint">Try it: this asks aman.verma@pay for ₹499</span>
           <CopyButton text={example} label="Copy" />
         </div>
-        <pre>{example}</pre>
+        <pre tabIndex={0} role="group" aria-label="Example request">
+          {example}
+        </pre>
       </div>
       <div className={styles.done}>
         <button type="button" className="secondary" onClick={onDone}>

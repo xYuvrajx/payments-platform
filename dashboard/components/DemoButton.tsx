@@ -31,10 +31,15 @@ export default function DemoButton({ className }: { className?: string }) {
         {busy ? "Opening demo…" : "Try the demo"}
       </button>
       {error && (
-        <p className={`notice failure ${styles.error}`} role="alert">
+        <p ref={showError} className={`notice failure ${styles.error}`} role="alert">
           {error}
         </p>
       )}
     </>
   );
+}
+
+// it lands below the edge of small phones
+function showError(message: HTMLElement | null) {
+  message?.scrollIntoView({ block: "nearest" });
 }

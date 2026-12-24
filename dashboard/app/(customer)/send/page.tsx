@@ -30,6 +30,7 @@ export default function SendPage() {
   const [pinError, setPinError] = useState("");
   const [amountError, setAmountError] = useState("");
   const [sent, setSent] = useState<(Sent & { balance: number | null }) | null>(null);
+  const upiInput = useRef<HTMLInputElement>(null);
   const amountInput = useRef<HTMLInputElement>(null);
   const pinInput = useRef<HTMLInputElement>(null);
 
@@ -49,6 +50,11 @@ export default function SendPage() {
       .catch(() => {});
   }, [reloadMe]);
 
+  // on touch screens this would open the keyboard over the page
+  useEffect(() => {
+    if (!recipient && matchMedia("(pointer: fine)").matches) upiInput.current?.focus();
+  }, [recipient]);
+
   useEffect(() => {
     if (query.length < 3) return;
     let current = true;
@@ -60,7 +66,7 @@ export default function SendPage() {
       setLookup({ query });
       api<Person>(`/transfers/recipient?upiId=${encodeURIComponent(upiId)}`)
         .then((person) => current && setLookup({ query, person }))
-        .catch((e: Error) => current && setLookup({ query, problem: e.message }));
+        .catch((e: Error) => current && setLookup({ query, problem: e.message.replace("merchant", "shop") }));
     }, 400);
     return () => {
       current = false;
@@ -102,14 +108,18 @@ export default function SendPage() {
     setError("");
     setPinError("");
     setAmountError("");
-    const problem = amountProblem(amountPaise, me.balancePaise);
+    setBusy(true);
+    // money may have arrived since the page opened
+    const short = amountPaise !== null && amountPaise > me.balancePaise;
+    const { balancePaise } = short ? await reloadMe().catch(() => me) : me;
+    const problem = amountProblem(amountPaise, balancePaise);
     if (problem) {
+      setBusy(false);
       setAmountError(problem);
       amountInput.current?.focus();
       return;
     }
 
-    setBusy(true);
     try {
       const transfer = { toUpiId: recipient.upiId, amountPaise };
       const response = await postOnce<Sent>("/transfers", { ...transfer, pin }, transfer);
@@ -208,9 +218,9 @@ export default function SendPage() {
                   <label>
                     UPI ID
                     <input
+                      ref={upiInput}
                       value={to}
                       onChange={(e) => setTo(e.target.value.toLowerCase())}
-                      autoFocus
                       autoCapitalize="none"
                       autoComplete="off"
                       spellCheck={false}

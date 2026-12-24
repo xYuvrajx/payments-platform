@@ -31,7 +31,7 @@ export default function PaymentsTable({ payments, onRefund }: { payments: Paymen
             <tr key={payment.id}>
               <td className={styles.order}>
                 {payment.orderRef}
-                <span className="hint">{payment.customerUpiId ?? "Payment link"}</span>
+                <span className="hint">{payment.customerUpiId ? <UpiId upiId={payment.customerUpiId} /> : "Payment link"}</span>
               </td>
               <td className={`num ${styles.amount}`}>
                 {formatPaise(payment.amountPaise)}
@@ -43,9 +43,9 @@ export default function PaymentsTable({ payments, onRefund }: { payments: Paymen
               <td className={styles.date}>{formatDateTime(payment.createdAt)}</td>
               {onRefund && (
                 <td className={styles.actions}>
-                  {isWaiting(payment) && <CopyButton text={payLink(payment.token)} label="Copy link" />}
+                  {isWaiting(payment) && <CopyButton text={payLink(payment.token)} label="Copy link" hiddenLabel={`for order ${payment.orderRef}`} />}
                   {refundable > 0 && (
-                    <button type="button" className="secondary small" onClick={() => onRefund(payment)}>
+                    <button type="button" className="secondary small" aria-label={`Refund order ${payment.orderRef}`} onClick={() => onRefund(payment)}>
                       Refund
                     </button>
                   )}
@@ -56,5 +56,16 @@ export default function PaymentsTable({ payments, onRefund }: { payments: Paymen
         })}
       </tbody>
     </table>
+  );
+}
+
+// a long one breaks before the @
+function UpiId({ upiId }: { upiId: string }) {
+  const [name, bank] = upiId.split("@");
+  return (
+    <>
+      {name}
+      <wbr />@{bank}
+    </>
   );
 }

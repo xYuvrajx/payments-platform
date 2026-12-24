@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useMe } from "@/components/AuthGuard";
 import Badge from "@/components/Badge";
@@ -24,7 +24,7 @@ export default function HomePage() {
   const waiting = requests?.filter((request) => Date.parse(request.expiresAt) > now) ?? null;
   const balance = formatPaise(me.balancePaise);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<PaymentRequest[]>("/payment-requests")
       .then(setRequests)
       .catch((e) => {
@@ -37,9 +37,24 @@ export default function HomePage() {
         if (!(e instanceof ApiError)) throw e;
         setPassbookError(e.message);
       });
-    // the balance may have changed since it loaded
     reloadMe().catch(() => {});
   }, [reloadMe]);
+
+  // again on every tick of now, and when a transfer changes the balance
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) load();
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [load, now, me.balancePaise]);
+
+  function retry() {
+    setRequestsError("");
+    setPassbookError("");
+    load();
+  }
 
   return (
     <div className="page">
@@ -77,7 +92,7 @@ export default function HomePage() {
           </Link>
         </nav>
 
-        <section className={`card ${styles.requests}`} aria-labelledby="requests-title">
+        <section className={`card ${styles.requests}`} aria-labelledby="requests-title" aria-busy={waiting === null && !requestsError}>
           <div className="card-head">
             <h2 id="requests-title" className={styles.requestsTitle}>
               Waiting for you
@@ -85,10 +100,13 @@ export default function HomePage() {
             </h2>
             {waiting && waiting.length > 3 && <Link href="/home/requests">See all</Link>}
           </div>
-          {requestsError && (
-            <p className={`notice failure ${styles.requestsError}`} role="alert">
-              {requestsError}
-            </p>
+          {waiting === null && requestsError && (
+            <div className="empty load-error">
+              <p role="alert">{requestsError}</p>
+              <button type="button" className="secondary small" onClick={retry}>
+                Try again
+              </button>
+            </div>
           )}
           {waiting === null && !requestsError && <div className={`skeleton ${styles.requestSkeleton}`} />}
           {waiting?.length === 0 && (
@@ -102,15 +120,18 @@ export default function HomePage() {
         </section>
       </div>
 
-      <section className="card" aria-labelledby="recent-title">
+      <section className="card" aria-labelledby="recent-title" aria-busy={passbook === null && !passbookError}>
         <div className="card-head">
           <h2 id="recent-title">Recent activity</h2>
           {passbook && passbook.length > 0 && <Link href="/passbook">See all</Link>}
         </div>
-        {passbookError && (
-          <p className="notice failure" role="alert">
-            {passbookError}
-          </p>
+        {passbook === null && passbookError && (
+          <div className="empty load-error">
+            <p role="alert">{passbookError}</p>
+            <button type="button" className="secondary small" onClick={retry}>
+              Try again
+            </button>
+          </div>
         )}
         {passbook === null && !passbookError && <div className={`skeleton ${styles.listSkeleton}`} />}
         {passbook?.length === 0 && (

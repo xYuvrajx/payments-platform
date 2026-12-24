@@ -10,7 +10,9 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main className={styles.page}>
-      <Logo />
+      <Link href="/" className={styles.logo}>
+        <Logo />
+      </Link>
       <h1>Page not found</h1>
       <p className={styles.text}>The link may be mistyped, or the page has moved.</p>
       <Link href="/home" className="button-link">

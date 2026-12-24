@@ -13,7 +13,7 @@ import PinInput from "@/components/PinInput";
 import { api, ApiError, DEMO_PIN, newIdempotencyKey } from "@/lib/api";
 import { ignoreHeldEnter } from "@/lib/keyboard";
 import { formatPaise } from "@/lib/money";
-import type { PayPage } from "@/lib/types";
+import type { PayDetails } from "@/lib/types";
 import { useNow } from "@/lib/useNow";
 import styles from "./page.module.css";
 
@@ -22,7 +22,7 @@ const NOT_AVAILABLE = "It may have been paid already, or it was meant for a diff
 export default function PayPage() {
   const { token } = useParams<{ token: string }>();
   const { me, reloadMe } = useMe();
-  const [payment, setPayment] = useState<PayPage | null>(null);
+  const [payment, setPayment] = useState<PayDetails | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [pin, setPin] = useState("");
@@ -40,7 +40,7 @@ export default function PayPage() {
   // quiet keeps the payment on screen when there is no answer
   const load = useCallback(async (quiet = false) => {
     try {
-      setPayment(await api<PayPage>(`/pay/${token}`));
+      setPayment(await api<PayDetails>(`/pay/${token}`));
       setLoadedAt(Date.now());
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
@@ -51,8 +51,17 @@ export default function PayPage() {
 
   useEffect(() => {
     load();
-    reloadMe().catch(() => {});
-  }, [load, reloadMe]);
+  }, [load]);
+
+  // money may have arrived while the customer was in another tab
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) reloadMe().catch(() => {});
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [reloadMe]);
 
   const expiresAt = payment ? new Date(payment.expiresAt).getTime() : 0;
   const canAfford = payment !== null && me.balancePaise >= payment.amountPaise;
@@ -88,7 +97,9 @@ export default function PayPage() {
       const stale = e.status === 404 || e.status === 409;
       const wrongPin = e.fieldErrors.pin ?? (e.message.includes("PIN") ? e.message : "");
       if (stale) {
-        load();
+        await load();
+        // only seen when the payment still looks open here
+        setError(e.message);
       } else if (wrongPin) {
         setPin("");
         setPinError(wrongPin);
@@ -125,6 +136,11 @@ export default function PayPage() {
     }
   }
 
+  function retry() {
+    setLoadError("");
+    load();
+  }
+
   if (loadError) {
     return (
       <section className={`card ${styles.checkout}`}>
@@ -133,8 +149,15 @@ export default function PayPage() {
             <Icon name="payments" size={26} />
           </span>
           <h1 className={styles.merchantName}>{loadError === NOT_AVAILABLE ? "This payment isn't available" : "Couldn't load this payment"}</h1>
-          <p className={`hint ${styles.note}`}>{loadError}</p>
+          <p className={`hint ${styles.note}`} role="alert">
+            {loadError}
+          </p>
         </div>
+        {loadError !== NOT_AVAILABLE && (
+          <button type="button" onClick={retry}>
+            Try again
+          </button>
+        )}
         <Link href="/home" className="button-link secondary">
           Back to home
         </Link>
@@ -153,6 +176,7 @@ export default function PayPage() {
   }
 
   const amount = formatPaise(payment.amountPaise);
+  const missingPaise = payment.amountPaise - me.balancePaise;
 
   if (paid) {
     return (
@@ -202,9 +226,9 @@ export default function PayPage() {
             {!canAfford ? (
               <>
                 <p className={`notice warn ${styles.centred}`}>
-                  You have {formatPaise(me.balancePaise)}. Add&nbsp;{formatPaise(payment.amountPaise - me.balancePaise)} more to pay this.
+                  You have {formatPaise(me.balancePaise)}. Add&nbsp;{formatPaise(missingPaise)} more to pay this.
                 </p>
-                <Link href="/add-money" className="button-link">
+                <Link href={`/add-money?amount=${Math.max(missingPaise, 100) / 100}&pay=${token}`} className="button-link">
                   Add money
                 </Link>
               </>
@@ -248,7 +272,7 @@ export default function PayPage() {
         <ConfirmDialog
           title="Decline this request?"
           cancelLabel="Keep request"
-          confirmLabel={busy ? "Declining…" : "Decline request"}
+          confirmLabel={busy ? "Declining…" : "Decline"}
           busy={busy}
           error={declineError}
           onConfirm={decline}
@@ -273,7 +297,7 @@ function countdown(secondsLeft: number) {
   return `${minutes}:${String(secondsLeft % 60).padStart(2, "0")}`;
 }
 
-function closedState(payment: PayPage) {
+function closedState(payment: PayDetails) {
   if (payment.status === "APPROVED" || payment.status === "REFUNDED") return { label: "Paid", note: "You've already paid this. It's in your passbook." };
   if (payment.status === "DECLINED") return { label: "Declined", note: `You declined this request. ${payment.merchantName} has been told.` };
   return { label: "Expired", note: `Ask ${payment.merchantName} to send you a new ${payment.forYou ? "request" : "link"}.` };

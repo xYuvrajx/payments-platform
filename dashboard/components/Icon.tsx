@@ -8,7 +8,7 @@ const PATHS = {
   payments: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   key: "M15 3a6 6 0 1 1-5.6 8.2L3 17.6V21h3.4v-2h2v-2h2l1.5-1.5A6 6 0 0 1 15 3zM16.5 7.5h.01",
   webhook: "M3 12h4l3-8 4 16 3-8h4",
-  logout: "M15 4h4v16h-4M10 16l4-4-4-4M14 12H4",
+  logout: "M9 4H5v16h4M14 16l4-4-4-4M18 12H8",
   check: "M5 12.5 10 17.5 19 7",
   refresh: "M20 11a8 8 0 0 0-14.8-3.8L4 9M4 4v5h5M4 13a8 8 0 0 0 14.8 3.8L20 15M20 20v-5h-5",
   chevron: "m9 6 6 6-6 6",

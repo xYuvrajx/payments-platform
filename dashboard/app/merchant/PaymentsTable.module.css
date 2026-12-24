@@ -53,6 +53,7 @@
       "order amount"
       "order status"
       "date actions";
+    grid-template-rows: auto 1fr auto;
     align-items: start;
   }
 
